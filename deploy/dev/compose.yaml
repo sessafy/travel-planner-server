@@ -1,0 +1,50 @@
+# 개발 서버(EC2)에서 DB와 Spring 서버를 함께 띄우는 설정이다.
+# 서버의 같은 폴더에 app.jar와 .env(DB_NAME, DB_USERNAME, DB_PASSWORD)를 두고
+# `docker compose up -d`로 실행한다.
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: travel-planner-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    # ports를 일부러 적지 않는다. DB는 같은 compose 안의 app만 접근할 수 있다.
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: &default-logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  app:
+    image: eclipse-temurin:21-jre
+    container_name: travel-planner-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_NAME: ${DB_NAME}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      # 메모리 1.8GB 서버라 Java가 쓸 메모리 상한을 정해 둔다.
+      JAVA_TOOL_OPTIONS: "-Xmx512m"
+    volumes:
+      - ./app.jar:/app/app.jar:ro
+    command: ["java", "-jar", "/app/app.jar"]
+    ports:
+      - "8080:8080"
+    logging: *default-logging
+
+volumes:
+  postgres-data:
