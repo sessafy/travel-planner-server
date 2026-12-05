@@ -4,7 +4,6 @@ import com.sessafy.travelplanner.config.OpenApiConfig;
 import com.sessafy.travelplanner.member.domain.SocialProvider;
 import com.sessafy.travelplanner.member.presentation.dto.MarketingAgreementRequest;
 import com.sessafy.travelplanner.member.presentation.dto.MemberResponse;
-import com.sessafy.travelplanner.member.presentation.dto.NicknameUpdateRequest;
 import com.sessafy.travelplanner.member.presentation.dto.ProfileResponse;
 import com.sessafy.travelplanner.member.presentation.dto.ProfileUpdateRequest;
 import com.sessafy.travelplanner.member.presentation.dto.WithdrawalRequest;
@@ -22,7 +21,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 // 지금은 iOS와의 API 약속을 보여 주기 위한 가짜 응답이다. 실제 구현은 다음 단계에서 채운다.
-@Tag(name = "회원", description = "내 정보, 닉네임·프로필·마케팅 동의 수정, 회원 탈퇴")
+@Tag(name = "회원", description = "내 정보, 프로필(아이콘·닉네임)·마케팅 동의 수정, 회원 탈퇴")
 @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
 @RestController
 @RequestMapping("/members/me")
@@ -47,24 +46,20 @@ public class MemberController {
     }
 
     @Operation(
-            summary = "닉네임 수정",
+            summary = "[변경 가능] 프로필 변경 (아이콘·닉네임)",
             description = """
+                    프로필 변경 화면(8.6)의 저장 버튼에서 부른다. 닉네임, 색, 캐릭터를 한 번에 바꾼다.
+                    바꾸지 않은 값도 지금 값 그대로 보낸다. 캐릭터를 고르지 않으면(null) 색만 보여 준다.
+                    변경 가능한 부분: 색·캐릭터 목록은 디자인이 정하면 확정한다. 요청·응답 모양은 바뀌지 않을 예정이다.
+
                     실패 code
-                    - 400 BAD_REQUEST: 2~13자가 아니거나, 한글·영문·숫자 말고 다른 글자가 있음
+                    - 400 BAD_REQUEST: 닉네임이 2~13자가 아니거나 한글·영문·숫자 말고 다른 글자가 있음, 없는 색·캐릭터
                     - 409 DUPLICATE_NICKNAME: 다른 회원이 쓰는 닉네임
                     """)
-    @PutMapping("/nickname")
-    public MemberResponse updateNickname(@Valid @RequestBody NicknameUpdateRequest request) {
-        return new MemberResponse(FAKE_ME.memberId(), request.nickname(), FAKE_ME.profile(), FAKE_ME.provider(), FAKE_ME.marketingAgreed());
-    }
-
-    @Operation(
-            summary = "[변경 가능] 프로필 캐릭터 바꾸기",
-            description = "캐릭터를 고르거나, null을 보내 단색으로 돌아간다. 색은 그대로다. 캐릭터 목록은 디자인이 정하면 확정한다.")
     @PutMapping("/profile")
     public MemberResponse updateProfile(@Valid @RequestBody ProfileUpdateRequest request) {
-        ProfileResponse profile = new ProfileResponse(FAKE_ME.profile().color(), request.character());
-        return new MemberResponse(FAKE_ME.memberId(), FAKE_ME.nickname(), profile, FAKE_ME.provider(), FAKE_ME.marketingAgreed());
+        ProfileResponse profile = new ProfileResponse(request.color(), request.character());
+        return new MemberResponse(FAKE_ME.memberId(), request.nickname(), profile, FAKE_ME.provider(), FAKE_ME.marketingAgreed());
     }
 
     @Operation(
