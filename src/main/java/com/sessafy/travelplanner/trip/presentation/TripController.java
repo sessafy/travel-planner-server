@@ -58,14 +58,17 @@ public class TripController {
 
     @Operation(
             summary = "내 여행 목록 (홈)",
-            description = "내가 만든 여행과 참여한 여행을 나눠서 준다. 둘 다 비어 있으면 빈 홈(1.4)을 보여 준다.")
+            description = """
+                    내가 만든 여행과 참여한 여행을 함께, 계획 중인 여행과 확정된 여행으로 나눠서 준다.
+                    둘 다 비어 있으면 빈 홈(1.4)을 보여 준다. '전체 보기'도 이 응답을 그대로 쓴다.
+                    """)
     @GetMapping
     public MyTripsResponse getMyTrips() {
-        TripSummaryResponse created = new TripSummaryResponse(3L, "강릉 바다 여행", FAKE_REGION,
-                LocalDate.of(2026, 12, 24), LocalDate.of(2026, 12, 25), TripStatus.COLLECTING, 3, 1);
-        TripSummaryResponse joined = new TripSummaryResponse(5L, "부산 1박 2일", new RegionResponse("26000", "부산", "부산"),
-                LocalDate.of(2027, 1, 10), LocalDate.of(2027, 1, 11), TripStatus.CONFIRMED, 4, 4);
-        return new MyTripsResponse(List.of(created), List.of(joined));
+        TripSummaryResponse planning = new TripSummaryResponse(3L, "강릉 바다 보러 가자", FAKE_REGION,
+                LocalDate.of(2026, 12, 27), LocalDate.of(2026, 12, 29), TripStatus.COLLECTING, 3, 4, 3);
+        TripSummaryResponse confirmed = new TripSummaryResponse(5L, "부산 1박 2일", new RegionResponse("26000", "부산", "부산"),
+                LocalDate.of(2027, 1, 10), LocalDate.of(2027, 1, 11), TripStatus.CONFIRMED, 4, 4, 7);
+        return new MyTripsResponse(List.of(planning), List.of(confirmed));
     }
 
     @Operation(
