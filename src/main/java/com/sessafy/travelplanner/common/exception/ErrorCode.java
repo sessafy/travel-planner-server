@@ -33,7 +33,12 @@ public enum ErrorCode {
     NOT_TRIP_MEMBER(HttpStatus.FORBIDDEN, "이 여행의 멤버가 아닙니다."),
     NOT_TRIP_PLANNER(HttpStatus.FORBIDDEN, "계획자만 할 수 있습니다."),
     TRIP_CONFIRMED(HttpStatus.CONFLICT, "확정된 여행은 바꿀 수 없습니다. 확정을 취소한 뒤 다시 시도해 주세요."),
-    PLANNER_CANNOT_LEAVE(HttpStatus.FORBIDDEN, "계획자는 여행에서 나갈 수 없습니다. 여행 삭제만 할 수 있습니다.");
+    PLANNER_CANNOT_LEAVE(HttpStatus.FORBIDDEN, "계획자는 여행에서 나갈 수 없습니다. 여행 삭제만 할 수 있습니다."),
+
+    // 초대·참여
+    INVITE_CODE_NOT_FOUND(HttpStatus.NOT_FOUND, "잘못된 초대 링크입니다."),
+    TRIP_DELETED(HttpStatus.GONE, "삭제된 여행입니다."),
+    TRIP_FULL(HttpStatus.CONFLICT, "참여 인원이 가득 찼어요. (최대 4명)");
 
     private final HttpStatus status;
     private final String message;

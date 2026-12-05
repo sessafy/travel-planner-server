@@ -30,7 +30,7 @@ public record TripDetailResponse(
         @Schema(description = "이 여행에서 나의 역할. 계획자만 보이는 버튼(수정, 삭제, 확정 등)을 가릴 때 쓴다", example = "PLANNER")
         TripRole myRole,
 
-        @Schema(description = "초대 코드. 앱이 이 코드로 공유 링크를 만들고, 코드 입력 칸에도 이 값을 쓴다", example = "XF2KQ7")
+        @Schema(description = "초대 코드. 앱이 이 코드로 공유 링크를 만들고, 직접 입력할 사람에게도 이 값을 알려 준다. 여행당 하나이고 확정 후에도 바뀌지 않는다", example = "XF2KQ7")
         String inviteCode,
 
         @Schema(description = "최대 인원 (계획자 포함)", example = "4")
