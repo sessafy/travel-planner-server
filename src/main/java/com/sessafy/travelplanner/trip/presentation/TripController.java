@@ -35,7 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/trips")
 public class TripController {
 
-    private static final RegionResponse FAKE_REGION = new RegionResponse("51150", "강릉");
+    private static final RegionResponse FAKE_REGION = new RegionResponse("51150", "강릉", "강원 강릉");
 
     @Operation(
             summary = "여행 만들기",
@@ -63,7 +63,7 @@ public class TripController {
     public MyTripsResponse getMyTrips() {
         TripSummaryResponse created = new TripSummaryResponse(3L, "강릉 바다 여행", FAKE_REGION,
                 LocalDate.of(2026, 12, 24), LocalDate.of(2026, 12, 25), TripStatus.COLLECTING, 3, 1);
-        TripSummaryResponse joined = new TripSummaryResponse(5L, "부산 1박 2일", new RegionResponse("26000", "부산"),
+        TripSummaryResponse joined = new TripSummaryResponse(5L, "부산 1박 2일", new RegionResponse("26000", "부산", "부산"),
                 LocalDate.of(2027, 1, 10), LocalDate.of(2027, 1, 11), TripStatus.CONFIRMED, 4, 4);
         return new MyTripsResponse(List.of(created), List.of(joined));
     }

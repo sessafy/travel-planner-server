@@ -29,7 +29,7 @@ public class InvitationController {
     private static final String CODE_DESCRIPTION =
             "초대 코드. 링크에서 꺼낸 값이나 사용자가 입력한 값. 영문 대문자와 숫자 6자리이고, 헷갈리는 글자(0, O, 1, I)는 쓰지 않는다. 소문자로 보내도 대문자로 처리한다";
 
-    private static final RegionResponse FAKE_REGION = new RegionResponse("51150", "강릉");
+    private static final RegionResponse FAKE_REGION = new RegionResponse("51150", "강릉", "강원 강릉");
     private static final ProfileResponse FAKE_PLANNER_PROFILE = new ProfileResponse("CORAL", null);
 
     @Operation(
