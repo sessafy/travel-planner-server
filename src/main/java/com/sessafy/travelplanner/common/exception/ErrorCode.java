@@ -38,7 +38,10 @@ public enum ErrorCode {
     // 초대·참여
     INVITE_CODE_NOT_FOUND(HttpStatus.NOT_FOUND, "잘못된 초대 링크입니다."),
     TRIP_DELETED(HttpStatus.GONE, "삭제된 여행입니다."),
-    TRIP_FULL(HttpStatus.CONFLICT, "참여 인원이 가득 찼어요. (최대 4명)");
+    TRIP_FULL(HttpStatus.CONFLICT, "참여 인원이 가득 찼어요. (최대 4명)"),
+
+    // 후보·반응
+    CANDIDATE_NOT_FOUND(HttpStatus.NOT_FOUND, "후보를 찾을 수 없습니다.");
 
     private final HttpStatus status;
     private final String message;
