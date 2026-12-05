@@ -22,7 +22,18 @@ public enum ErrorCode {
     REQUIRED_TERMS_NOT_AGREED(HttpStatus.BAD_REQUEST, "필수 약관에 모두 동의해야 합니다."),
 
     // 회원
-    DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다.");
+    DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다."),
+
+    // 지역
+    REGION_NOT_FOUND(HttpStatus.BAD_REQUEST, "없는 지역입니다."),
+
+    // 여행
+    INVALID_TRIP_PERIOD(HttpStatus.BAD_REQUEST, "여행 기간이 올바르지 않습니다."),
+    TRIP_NOT_FOUND(HttpStatus.NOT_FOUND, "여행을 찾을 수 없습니다."),
+    NOT_TRIP_MEMBER(HttpStatus.FORBIDDEN, "이 여행의 멤버가 아닙니다."),
+    NOT_TRIP_PLANNER(HttpStatus.FORBIDDEN, "계획자만 할 수 있습니다."),
+    TRIP_CONFIRMED(HttpStatus.CONFLICT, "확정된 여행은 바꿀 수 없습니다. 확정을 취소한 뒤 다시 시도해 주세요."),
+    PLANNER_CANNOT_LEAVE(HttpStatus.FORBIDDEN, "계획자는 여행에서 나갈 수 없습니다. 여행 삭제만 할 수 있습니다.");
 
     private final HttpStatus status;
     private final String message;
