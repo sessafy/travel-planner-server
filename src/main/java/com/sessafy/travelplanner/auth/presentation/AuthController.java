@@ -27,11 +27,12 @@ public class AuthController {
             summary = "소셜 로그인",
             description = """
                     소셜 로그인 SDK가 준 토큰을 보내면, 서버가 소셜 서비스에 확인한 뒤 우리 토큰을 발급한다.
-                    처음 로그인한 사람은 이때 회원이 만들어지고, 닉네임은 서버가 자동으로 만든다.
+                    처음 로그인한 사람은 이때 회원이 만들어지고, 닉네임과 프로필 색은 서버가 자동으로 만든다.
 
                     실패 code
                     - 400 BAD_REQUEST: 필수 값 누락
                     - 401 SOCIAL_AUTH_FAILED: 소셜 토큰 확인 실패
+                    - 403 WITHDRAWN_MEMBER: 탈퇴한 지 30일이 안 된 소셜 계정 → 안내 문구를 보여 주고 로그인 화면에 머문다
                     """)
     @PostMapping("/login")
     public LoginResponse login(@Valid @RequestBody LoginRequest request) {

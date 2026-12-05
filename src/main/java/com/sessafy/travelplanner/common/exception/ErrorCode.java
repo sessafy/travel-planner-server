@@ -15,6 +15,7 @@ public enum ErrorCode {
     SOCIAL_AUTH_FAILED(HttpStatus.UNAUTHORIZED, "소셜 로그인 확인에 실패했습니다."),
     TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "로그인이 만료되었습니다."),
     INVALID_TOKEN(HttpStatus.UNAUTHORIZED, "유효하지 않은 토큰입니다."),
+    WITHDRAWN_MEMBER(HttpStatus.FORBIDDEN, "탈퇴 처리된 계정이에요. 복구는 고객센터로 문의해주세요."),
 
     // 약관
     TERMS_NOT_AGREED(HttpStatus.FORBIDDEN, "약관 동의가 필요합니다."),
