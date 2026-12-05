@@ -4,6 +4,9 @@ import com.sessafy.travelplanner.config.OpenApiConfig;
 import com.sessafy.travelplanner.invitation.presentation.dto.InvitationPreviewResponse;
 import com.sessafy.travelplanner.member.presentation.dto.ProfileResponse;
 import com.sessafy.travelplanner.region.presentation.dto.RegionResponse;
+import com.sessafy.travelplanner.schedule.presentation.dto.ScheduleDayResponse;
+import com.sessafy.travelplanner.schedule.presentation.dto.ScheduleItemResponse;
+import com.sessafy.travelplanner.schedule.presentation.dto.ScheduleResponse;
 import com.sessafy.travelplanner.trip.domain.TripRole;
 import com.sessafy.travelplanner.trip.domain.TripStatus;
 import com.sessafy.travelplanner.trip.presentation.dto.TripDetailResponse;
@@ -51,6 +54,31 @@ public class InvitationController {
             @Parameter(description = CODE_DESCRIPTION, example = "XF2KQ7") @PathVariable String inviteCode) {
         return new InvitationPreviewResponse(3L, TripStatus.COLLECTING, "강릉 바다 여행", "설레는고양이284",
                 FAKE_PLANNER_PROFILE, FAKE_REGION, LocalDate.of(2026, 12, 24), LocalDate.of(2026, 12, 25), 2, 4, 5);
+    }
+
+    @Operation(
+            summary = "[변경 가능] 초대 코드로 확정 일정 보기",
+            description = """
+                    미리보기의 status가 CONFIRMED일 때 확정 일정 화면(7.5)에서 부른다. 로그인 없이 부를 수 있다.
+                    응답 모양은 GET /trips/{tripId}/schedule과 같다. 후보·반응·멤버는 주지 않는다.
+
+                    변경 가능한 부분: 이 화면이 로그인 전에 보이는지 기획 답변을 기다리는 중이다.
+                    로그인 뒤로 바뀌면 이 API는 없어지고, 참여한 뒤 GET /trips/{tripId}/schedule을 쓴다.
+
+                    실패 code
+                    - 409 TRIP_NOT_CONFIRMED: 확정된 여행이 아님 → 참여 화면(7.1)
+                    - 404 INVITE_CODE_NOT_FOUND, 410 TRIP_DELETED: 미리보기와 같음
+                    """)
+    @GetMapping("/schedule")
+    public ScheduleResponse confirmedSchedule(
+            @Parameter(description = CODE_DESCRIPTION, example = "XF2KQ7") @PathVariable String inviteCode) {
+        LocalDate start = LocalDate.of(2026, 12, 24);
+        return new ScheduleResponse(List.of(
+                new ScheduleDayResponse(1, start, List.of(
+                        new ScheduleItemResponse(21L, 11L, "안목해변 카페거리", "강원 강릉시 창해로"),
+                        new ScheduleItemResponse(22L, 12L, "경포해변", "강원 강릉시 강문동"))),
+                new ScheduleDayResponse(2, start.plusDays(1), List.of(
+                        new ScheduleItemResponse(23L, 13L, "강릉 중앙시장", "강원 강릉시 금성로")))));
     }
 
     @Operation(
