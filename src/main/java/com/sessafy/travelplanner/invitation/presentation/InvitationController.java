@@ -4,9 +4,6 @@ import com.sessafy.travelplanner.config.OpenApiConfig;
 import com.sessafy.travelplanner.invitation.presentation.dto.InvitationPreviewResponse;
 import com.sessafy.travelplanner.member.presentation.dto.ProfileResponse;
 import com.sessafy.travelplanner.region.presentation.dto.RegionResponse;
-import com.sessafy.travelplanner.schedule.presentation.dto.ScheduleDayResponse;
-import com.sessafy.travelplanner.schedule.presentation.dto.ScheduleItemResponse;
-import com.sessafy.travelplanner.schedule.presentation.dto.ScheduleResponse;
 import com.sessafy.travelplanner.trip.domain.TripRole;
 import com.sessafy.travelplanner.trip.domain.TripStatus;
 import com.sessafy.travelplanner.trip.presentation.dto.TripDetailResponse;
@@ -24,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 // 지금은 iOS와의 API 약속을 보여 주기 위한 가짜 응답이다. 실제 구현은 다음 단계에서 채운다.
-@Tag(name = "초대·참여", description = "초대 링크로 여행 미리보기, 확정 일정 보기, 참여")
+@Tag(name = "초대·참여", description = "초대 링크로 여행 미리보기, 참여")
 @RestController
 @RequestMapping("/invitations/{inviteCode}")
 public class InvitationController {
@@ -39,7 +36,8 @@ public class InvitationController {
             summary = "초대 링크로 여행 미리보기",
             description = """
                     초대 링크를 눌렀을 때 처음 부른다. 로그인 없이 부를 수 있다. (1차는 링크로만 참여하고, 코드 입력 칸은 없다)
-                    status가 COLLECTING이면 참여 화면(7.1), CONFIRMED이면 확정 일정(7.5)으로 간다.
+                    확정 여부와 관계없이 참여 화면(7.1)을 보여 준다. 로그인 전에는 확정 일정을 보여 주지 않는다.
+                    확정된 여행도 자리가 남아 있으면 참여할 수 있고, 참여한 뒤 여행 화면에서 확정 일정을 본다.
                     '참여하기'를 누르면 로그인 안 한 사람은 로그인 화면으로, 로그인한 사람은 POST /join을 부른 뒤 여행 화면으로 간다.
 
                     실패 code
@@ -51,31 +49,6 @@ public class InvitationController {
             @Parameter(description = CODE_DESCRIPTION, example = "XF2KQ7") @PathVariable String inviteCode) {
         return new InvitationPreviewResponse(3L, TripStatus.COLLECTING, "강릉 바다 여행", "설레는고양이284",
                 FAKE_PLANNER_PROFILE, FAKE_REGION, LocalDate.of(2026, 12, 24), LocalDate.of(2026, 12, 25), 2, 4, 5);
-    }
-
-    @Operation(
-            summary = "[변경 가능] 초대 링크로 확정 일정 보기",
-            description = """
-                    미리보기의 status가 CONFIRMED일 때 확정 일정 화면(7.5)에서 부른다. 로그인 없이 부를 수 있다.
-                    응답 모양은 GET /trips/{tripId}/schedule과 같다. 후보·반응·멤버는 주지 않는다.
-
-                    변경 가능한 부분: 기획에는 로그인 전 "미리보기"만 적혀 있고, 확정 일정까지 로그인 전에 보이는지는 확인 중이다.
-                    로그인 뒤로 바뀌면 이 API는 없어지고, 참여한 뒤 GET /trips/{tripId}/schedule을 쓴다.
-
-                    실패 code
-                    - 409 TRIP_NOT_CONFIRMED: 확정된 여행이 아님 → 참여 화면(7.1)
-                    - 404 INVITE_CODE_NOT_FOUND, 410 TRIP_DELETED: 미리보기와 같음
-                    """)
-    @GetMapping("/schedule")
-    public ScheduleResponse confirmedSchedule(
-            @Parameter(description = CODE_DESCRIPTION, example = "XF2KQ7") @PathVariable String inviteCode) {
-        LocalDate start = LocalDate.of(2026, 12, 24);
-        return new ScheduleResponse(List.of(
-                new ScheduleDayResponse(1, start, List.of(
-                        new ScheduleItemResponse(21L, 11L, "안목해변 카페거리", "강원 강릉시 창해로"),
-                        new ScheduleItemResponse(22L, 12L, "경포해변", "강원 강릉시 강문동"))),
-                new ScheduleDayResponse(2, start.plusDays(1), List.of(
-                        new ScheduleItemResponse(23L, 13L, "강릉 중앙시장", "강원 강릉시 금성로")))));
     }
 
     @Operation(

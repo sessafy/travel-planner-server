@@ -11,7 +11,7 @@ public record InvitationPreviewResponse(
         @Schema(description = "여행 ID. 참여한 뒤 여행 화면으로 갈 때 쓴다", example = "3")
         Long tripId,
 
-        @Schema(description = "COLLECTING이면 참여 화면(7.1), CONFIRMED이면 확정 일정(7.5)을 보여 준다", example = "COLLECTING")
+        @Schema(description = "COLLECTING: 의견 받는 중, CONFIRMED: 확정. 어느 쪽이든 참여 화면(7.1)을 보여 주고, 상태 표시에만 쓴다", example = "COLLECTING")
         TripStatus status,
 
         @Schema(description = "여행 이름", example = "강릉 바다 여행")
