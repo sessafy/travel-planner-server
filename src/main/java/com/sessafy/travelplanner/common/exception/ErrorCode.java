@@ -48,7 +48,7 @@ public enum ErrorCode {
     SCHEDULE_ORDER_MISMATCH(HttpStatus.BAD_REQUEST, "일정이 바뀌었어요. 새로고침한 뒤 다시 시도해 주세요."),
     SCHEDULE_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "일정 항목을 찾을 수 없습니다."),
     SCHEDULE_EMPTY(HttpStatus.CONFLICT, "일정이 비어 있으면 확정할 수 없어요."),
-    NOT_ENOUGH_MEMBERS(HttpStatus.CONFLICT, "동행자가 1명 이상 있어야 확정할 수 있어요."),
+    NOT_ENOUGH_MEMBERS(HttpStatus.CONFLICT, "동행자를 초대해야 확정할 수 있어요."),
     TRIP_NOT_CONFIRMED(HttpStatus.CONFLICT, "확정된 여행이 아닙니다.");
 
     private final HttpStatus status;
