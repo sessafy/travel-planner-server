@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
 public record TripCreateRequest(
-        @Schema(description = "[변경 가능] 여행 이름. 최대 15자. 비우거나 null이면 서버가 \"시도 시군구 N박 M일\"로 만든다 (예: 강원 강릉 2박 3일). 변경 가능한 부분: 99박 100일 여행은 자동 이름이 16자가 될 수 있어 기획에 질문 중", example = "강릉 바다 여행", nullable = true)
+        @Schema(description = "여행 이름. 최대 15자. 비우거나 null이면 서버가 \"시도 시군구 N박 M일\"로 만든다 (예: 강원 강릉 2박 3일). 가장 긴 자동 이름도 15자다 (예: 전남광주 순천 98박 99일)", example = "강릉 바다 여행", nullable = true)
         @Size(max = 15)
         String title,
 
@@ -19,7 +19,7 @@ public record TripCreateRequest(
         @NotNull
         LocalDate startDate,
 
-        @Schema(description = "종료일. 시작일과 같거나 뒤여야 하고, 여행은 최대 99박 100일이다", example = "2026-12-25")
+        @Schema(description = "종료일. 시작일과 같거나 뒤여야 하고, 여행은 최대 98박 99일이다", example = "2026-12-25")
         @NotNull
         LocalDate endDate
 ) {

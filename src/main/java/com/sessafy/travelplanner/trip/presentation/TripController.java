@@ -46,7 +46,7 @@ public class TripController {
                     실패 code
                     - 400 BAD_REQUEST: 필수 값 누락, 이름이 15자 초과
                     - 400 REGION_NOT_FOUND: 없는 지역 코드
-                    - 400 INVALID_TRIP_PERIOD: 시작일이 오늘(한국 시간)보다 앞, 종료일이 시작일보다 앞, 또는 100일 초과
+                    - 400 INVALID_TRIP_PERIOD: 시작일이 오늘(한국 시간)보다 앞, 종료일이 시작일보다 앞, 또는 99일 초과 (최대 98박 99일)
                     """)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
