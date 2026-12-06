@@ -44,14 +44,14 @@ public class TripController {
                     처음에는 계획자 혼자다. 혼자서도 후보 추가, 반응, 일정 짜기를 모두 할 수 있다. (확정만 2명 이상)
 
                     실패 code
-                    - 400 BAD_REQUEST: 필수 값 누락, 이름이 12자 초과
+                    - 400 BAD_REQUEST: 필수 값 누락, 이름이 15자 초과
                     - 400 REGION_NOT_FOUND: 없는 지역 코드
-                    - 400 INVALID_TRIP_PERIOD: 시작일이 오늘(한국 시간)보다 앞, 종료일이 시작일보다 앞, 또는 14일 초과
+                    - 400 INVALID_TRIP_PERIOD: 시작일이 오늘(한국 시간)보다 앞, 종료일이 시작일보다 앞, 또는 100일 초과
                     """)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public TripDetailResponse create(@Valid @RequestBody TripCreateRequest request) {
-        String title = request.title() == null || request.title().isBlank() ? "강릉 1박 2일" : request.title();
+        String title = request.title() == null || request.title().isBlank() ? "강원 강릉 2박 3일" : request.title();
         return new TripDetailResponse(3L, title, FAKE_REGION, request.startDate(), request.endDate(),
                 TripStatus.COLLECTING, TripRole.PLANNER, "XF2KQ7", 4, List.of(fakePlanner()));
     }
@@ -86,7 +86,7 @@ public class TripController {
     }
 
     @Operation(
-            summary = "[변경 가능] 여행 수정",
+            summary = "여행 수정",
             description = """
                     계획자만 할 수 있다. 이름과 날짜만 바꿀 수 있고, 지역은 바꿀 수 없다. (바꾸려면 여행을 새로 만든다)
                     기간을 줄이면 범위 밖 DAY의 일정이 지워진다. 앱은 GET /trips/{tripId}/schedule로 지워질 일정이 있는지 보고 먼저 경고한다.
@@ -100,7 +100,7 @@ public class TripController {
                     """)
     @PutMapping("/{tripId}")
     public TripDetailResponse update(@PathVariable Long tripId, @Valid @RequestBody TripUpdateRequest request) {
-        String title = request.title() == null || request.title().isBlank() ? "강릉 2박 3일" : request.title();
+        String title = request.title() == null || request.title().isBlank() ? "강원 강릉 3박 4일" : request.title();
         return fakeDetail(tripId, title, request.startDate(), request.endDate());
     }
 
@@ -122,7 +122,7 @@ public class TripController {
             summary = "여행 나가기",
             description = """
                     동행자만 할 수 있다. 확정된 여행에서도 나갈 수 있고, 확정 상태는 그대로다.
-                    내가 제안한 후보는 남고, 내 반응은 지워진다. 자리가 남아 있으면 초대 링크나 코드로 다시 참여할 수 있다.
+                    내가 제안한 후보는 남고, 내 반응은 지워진다. 자리가 남아 있으면 초대 링크로 다시 참여할 수 있다.
 
                     실패 code
                     - 403 PLANNER_CANNOT_LEAVE: 계획자는 나갈 수 없음 (여행 삭제만 가능)
