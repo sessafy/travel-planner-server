@@ -2,27 +2,33 @@ package com.sessafy.travelplanner.member.presentation;
 
 import com.sessafy.travelplanner.config.OpenApiConfig;
 import com.sessafy.travelplanner.member.domain.SocialProvider;
+import com.sessafy.travelplanner.member.presentation.dto.MarketingAgreementRequest;
 import com.sessafy.travelplanner.member.presentation.dto.MemberResponse;
-import com.sessafy.travelplanner.member.presentation.dto.NicknameUpdateRequest;
+import com.sessafy.travelplanner.member.presentation.dto.ProfileResponse;
+import com.sessafy.travelplanner.member.presentation.dto.ProfileUpdateRequest;
+import com.sessafy.travelplanner.member.presentation.dto.WithdrawalRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 // 지금은 iOS와의 API 약속을 보여 주기 위한 가짜 응답이다. 실제 구현은 다음 단계에서 채운다.
-@Tag(name = "회원", description = "내 정보 조회, 닉네임 수정, 회원 탈퇴")
+@Tag(name = "회원", description = "내 정보, 프로필(아이콘·닉네임)·마케팅 동의 수정, 회원 탈퇴")
 @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
 @RestController
 @RequestMapping("/members/me")
 public class MemberController {
+
+    private static final MemberResponse FAKE_ME = new MemberResponse(
+            7L, "설레는고양이284", new ProfileResponse("CORAL", null), SocialProvider.KAKAO, false);
 
     @Operation(
             summary = "내 정보",
@@ -32,34 +38,54 @@ public class MemberController {
                     실패 code
                     - 401 TOKEN_EXPIRED: access token 만료 → POST /auth/refresh 후 다시 요청
                     - 401 INVALID_TOKEN: 토큰이 없거나 가짜 → 로그인 화면
-                    - 403 TERMS_NOT_AGREED: 약관 동의 전 → 약관 동의 화면
+                    - 403 TERMS_NOT_AGREED: 약관 동의 전이거나 약관이 바뀜 → 약관 동의 화면
                     """)
     @GetMapping
     public MemberResponse getMe() {
-        return new MemberResponse(7L, "여행자1234", SocialProvider.KAKAO);
+        return FAKE_ME;
     }
 
     @Operation(
-            summary = "닉네임 수정",
+            summary = "[변경 가능] 프로필 변경 (아이콘·닉네임)",
             description = """
+                    프로필 변경 화면(8.6)의 저장 버튼에서 부른다. 닉네임, 색, 캐릭터를 한 번에 바꾼다.
+                    아이콘은 단색 6가지나 캐릭터 6가지 중 하나를 고른다. 단색을 고르면 character는 null이다.
+                    바꾸지 않은 값도 지금 값 그대로 보낸다.
+                    변경 가능한 부분: 색·캐릭터 이름표(각 6가지)는 디자인이 정하면 확정한다. 요청·응답 모양은 바뀌지 않을 예정이다.
+
                     실패 code
-                    - 400 BAD_REQUEST: 닉네임이 비어 있음
+                    - 400 BAD_REQUEST: 닉네임이 2~13자가 아니거나 한글·영문·숫자 말고 다른 글자가 있음, 없는 색·캐릭터
                     - 409 DUPLICATE_NICKNAME: 다른 회원이 쓰는 닉네임
                     """)
-    @PatchMapping
-    public MemberResponse updateNickname(@Valid @RequestBody NicknameUpdateRequest request) {
-        return new MemberResponse(7L, request.nickname(), SocialProvider.KAKAO);
+    @PutMapping("/profile")
+    public MemberResponse updateProfile(@Valid @RequestBody ProfileUpdateRequest request) {
+        ProfileResponse profile = new ProfileResponse(request.color(), request.character());
+        return new MemberResponse(FAKE_ME.memberId(), request.nickname(), profile, FAKE_ME.provider(), FAKE_ME.marketingAgreed());
     }
 
     @Operation(
-            summary = "회원 탈퇴",
+            summary = "마케팅 정보 수신 동의 바꾸기",
+            description = "마이페이지 토글에서 쓴다. 언제든 바꿀 수 있고, 서버는 바꾼 기록(언제, 무엇으로)을 남긴다.")
+    @PutMapping("/marketing-agreement")
+    public MemberResponse updateMarketingAgreement(@Valid @RequestBody MarketingAgreementRequest request) {
+        return new MemberResponse(FAKE_ME.memberId(), FAKE_ME.nickname(), FAKE_ME.profile(), FAKE_ME.provider(), request.agreed());
+    }
+
+    @Operation(
+            summary = "[변경 가능] 회원 탈퇴",
             description = """
-                    회원 정보, 내가 만든 여행, 내가 남긴 반응을 삭제한다. 약관 동의 기록만 법적 보관을 위해 남긴다.
-                    Apple로 가입한 회원은 서버가 Apple 연결 해제도 함께 처리한다.
+                    탈퇴하면 바로 쓸 수 없게 되고, 30일 동안 보관한 뒤 완전히 삭제한다.
+                    30일 안에는 고객센터(이메일)로 복구를 요청할 수 있고, 같은 소셜 계정으로 다시 가입할 수 없다.
+                    내가 제안한 후보는 남고, 내 반응은 지워진다.
+                    내가 계획자인 여행은 동행자가 있으면 가장 먼저 참여한 동행자가 계획자가 되고, 동행자가 없으면 여행이 삭제된다.
+                    서버는 소셜 서비스(카카오, 네이버, Apple)와의 연결도 끊는다.
+                    약관 동의 전이어도 부를 수 있다. (약관이 바뀌었을 때 "동의 또는 탈퇴"를 고를 수 있어야 하기 때문)
                     성공하면 앱은 저장된 토큰을 지우고 로그인 화면으로 보낸다.
+
+                    변경 가능한 부분: 30일 안에 복구할 때 반응·여행·계획자 권한을 어디까지 되살릴지는 기획 답변을 기다리는 중이다. 요청·응답 모양은 바뀌지 않을 예정이다.
                     """)
-    @DeleteMapping
+    @PostMapping("/withdrawal")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void withdraw() {
+    public void withdraw(@Valid @RequestBody WithdrawalRequest request) {
     }
 }
