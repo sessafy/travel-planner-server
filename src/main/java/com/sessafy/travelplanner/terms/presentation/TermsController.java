@@ -37,10 +37,12 @@ public class TermsController {
     }
 
     @Operation(
-            summary = "약관 동의",
+            summary = "약관 다시 동의 (이미 가입한 회원)",
             description = """
+                    약관이 바뀌어 이미 가입한 회원이 다시 동의할 때 쓴다.
                     로그인 응답의 termsAgreementRequired가 true이거나, 다른 API가 TERMS_NOT_AGREED를 돌려줬을 때 보낸다.
-                    약관이 바뀐 경우에도 GET /terms로 받은 현재 약관 전체에 대한 동의 여부를 보낸다.
+                    처음 가입할 때의 동의는 이 API가 아니라 POST /auth/signup으로 보낸다.
+                    GET /terms로 받은 현재 약관 전체에 대한 동의 여부를 보낸다.
                     성공하면 다른 API를 쓸 수 있다. 마케팅 동의 여부도 이 값으로 저장된다.
 
                     실패 code
