@@ -59,16 +59,19 @@ public class TripController {
     @Operation(
             summary = "내 여행 목록 (홈)",
             description = """
-                    내가 만든 여행과 참여한 여행을 함께, 계획 중인 여행과 확정된 여행으로 나눠서 준다.
-                    둘 다 비어 있으면 빈 홈(1.4)을 보여 준다. '전체 보기'도 이 응답을 그대로 쓴다.
+                    내가 만든 여행과 참여한 여행을 "내 여행" 한 목록으로 준다. 순서는 서버가 정한 그대로 보여 준다.
+                    배지: ended가 true면 '끝남', 아니면 status대로 '의견 받는 중' / '확정'.
+                    목록이 비어 있으면 빈 홈(1.4)을 보여 준다.
                     """)
     @GetMapping
     public MyTripsResponse getMyTrips() {
-        TripSummaryResponse planning = new TripSummaryResponse(3L, "강릉 바다 보러 가자", FAKE_REGION,
-                LocalDate.of(2026, 12, 27), LocalDate.of(2026, 12, 29), TripStatus.COLLECTING, 3, 4, 3);
+        TripSummaryResponse collecting = new TripSummaryResponse(3L, "강릉 바다 보러 가자", FAKE_REGION,
+                LocalDate.of(2026, 12, 27), LocalDate.of(2026, 12, 29), TripStatus.COLLECTING, false);
         TripSummaryResponse confirmed = new TripSummaryResponse(5L, "부산 1박 2일", new RegionResponse("26000", "부산", "부산"),
-                LocalDate.of(2027, 1, 10), LocalDate.of(2027, 1, 11), TripStatus.CONFIRMED, 4, 4, 7);
-        return new MyTripsResponse(List.of(planning), List.of(confirmed));
+                LocalDate.of(2027, 1, 10), LocalDate.of(2027, 1, 11), TripStatus.CONFIRMED, false);
+        TripSummaryResponse ended = new TripSummaryResponse(2L, "속초 당일치기", new RegionResponse("51210", "속초", "강원 속초"),
+                LocalDate.of(2026, 11, 15), LocalDate.of(2026, 11, 15), TripStatus.CONFIRMED, true);
+        return new MyTripsResponse(List.of(collecting, confirmed, ended));
     }
 
     @Operation(
