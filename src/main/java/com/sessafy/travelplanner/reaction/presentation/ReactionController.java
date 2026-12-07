@@ -74,9 +74,9 @@ public class ReactionController {
     @Operation(
             summary = "[변경 가능] 반응 현황",
             description = """
-                    반응 현황 탭(4.1)에서 쓴다.
-                    계획자가 부르면 멤버별 응답 진행과 후보별 반응을 모두 준다.
-                    동행자가 부르면 응답 진행(n/m명)만 주고 members, candidates는 null이다. (권한 정책: 동행자는 응답 진행만 본다)
+                    반응 현황 탭(4.1~4.3)에서 쓴다.
+                    계획자와 동행자 모두 같은 값을 받는다. 멤버별 응답 진행과 후보별 반응을 모두 준다.
+                    '다시 보내기' 버튼은 계획자에게만 보여 준다. 여행 상세의 myRole이 PLANNER인지로 가린다.
                     확정된 여행이면 일정에 들어간 후보만 놓고 센다.
 
                     묶음(group) 기준은 반응한 사람만 놓고 센다.
@@ -85,7 +85,6 @@ public class ReactionController {
                     - 2명 여행에서 '같음/다름'은 ALL_LIKE·DISLIKE(같음), SPLIT(다름)으로 보여 준다
 
                     변경 가능한 부분: 묶음 기준은 기획에서 아직 '제안' 상태다. 기준이 바뀌어도 서버만 고친다.
-                    동행자 화면이 어떻게 생겼는지 확인되면 동행자에게 주는 값이 바뀔 수 있다.
 
                     실패 code
                     - 404 TRIP_NOT_FOUND, 403 NOT_TRIP_MEMBER
