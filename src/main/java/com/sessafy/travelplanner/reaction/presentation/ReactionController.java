@@ -72,7 +72,7 @@ public class ReactionController {
     }
 
     @Operation(
-            summary = "[변경 가능] 반응 현황",
+            summary = "반응 현황",
             description = """
                     반응 현황 탭(4.1~4.3)에서 쓴다.
                     계획자와 동행자 모두 같은 값을 받는다. 멤버별 응답 진행과 후보별 반응을 모두 준다.
@@ -83,8 +83,6 @@ public class ReactionController {
                     - ALL_LIKE: 모두 좋아요, MAJORITY_LIKE: 좋아요가 절반보다 많음, SPLIT: 좋아요와 별로가 같음
                     - DISLIKE: 별로가 절반보다 많음, NONE: 반응 없음 (보여 주지 않음)
                     - 2명 여행에서 '같음/다름'은 ALL_LIKE·DISLIKE(같음), SPLIT(다름)으로 보여 준다
-
-                    변경 가능한 부분: 묶음 기준은 기획에서 아직 '제안' 상태다. 기준이 바뀌어도 서버만 고친다.
 
                     실패 code
                     - 404 TRIP_NOT_FOUND, 403 NOT_TRIP_MEMBER
