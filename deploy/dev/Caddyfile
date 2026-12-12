@@ -1,0 +1,8 @@
+# 개발 서버 앞단의 Caddy 설정이다.
+# Caddy가 Let's Encrypt에서 api.wedy.co.kr 인증서를 받아 오고(90일마다 자동 갱신),
+# 443으로 들어온 https 요청을 풀어서 같은 compose 안의 Spring(app:8080)에 넘긴다.
+# 80으로 들어온 http 요청은 https 주소로 돌려보낸다.
+
+api.wedy.co.kr {
+	reverse_proxy app:8080
+}

@@ -1,6 +1,7 @@
-# 개발 서버(EC2)에서 DB와 Spring 서버를 함께 띄우는 설정이다.
-# 서버의 같은 폴더에 app.jar와 .env(DB_NAME, DB_USERNAME, DB_PASSWORD)를 두고
+# 개발 서버(EC2)에서 DB, Spring 서버, Caddy(https 입구)를 함께 띄우는 설정이다.
+# 서버의 같은 폴더에 app.jar, Caddyfile, .env(DB_NAME, DB_USERNAME, DB_PASSWORD)를 두고
 # `docker compose up -d`로 실행한다.
+# 밖에서 들어오는 문은 Caddy의 80, 443뿐이다. Spring(8080)과 DB(5432)는 밖에 열지 않는다.
 
 services:
   postgres:
@@ -39,12 +40,32 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       # 메모리 1.8GB 서버라 Java가 쓸 메모리 상한을 정해 둔다.
       JAVA_TOOL_OPTIONS: "-Xmx512m"
+      # Caddy가 붙여 주는 X-Forwarded-Proto 등을 믿고, 원래 요청이 https였다고 알아듣게 한다.
+      # 이게 없으면 Swagger가 자기 주소를 http로 알고 Try it out을 http로 보낸다.
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
     volumes:
       - ./app.jar:/app/app.jar:ro
     command: ["java", "-jar", "/app/app.jar"]
+    # ports를 일부러 적지 않는다. Spring은 같은 compose 안의 Caddy만 접근할 수 있다.
+    logging: *default-logging
+
+  caddy:
+    image: caddy:2
+    container_name: travel-planner-caddy
+    restart: unless-stopped
+    depends_on:
+      - app
     ports:
-      - "8080:8080"
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # 인증서와 개인키를 보관한다. 지우면 재시작할 때마다 새로 발급받다가 발급 횟수 제한에 걸릴 수 있다.
+      - caddy-data:/data
+      - caddy-config:/config
     logging: *default-logging
 
 volumes:
   postgres-data:
+  caddy-data:
+  caddy-config:
