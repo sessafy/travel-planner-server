@@ -2,7 +2,6 @@ package com.sessafy.travelplanner.member.presentation;
 
 import com.sessafy.travelplanner.config.OpenApiConfig;
 import com.sessafy.travelplanner.member.domain.SocialProvider;
-import com.sessafy.travelplanner.member.presentation.dto.MarketingAgreementRequest;
 import com.sessafy.travelplanner.member.presentation.dto.MemberResponse;
 import com.sessafy.travelplanner.member.presentation.dto.ProfileResponse;
 import com.sessafy.travelplanner.member.presentation.dto.ProfileUpdateRequest;
@@ -21,14 +20,14 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 // 지금은 iOS와의 API 약속을 보여 주기 위한 가짜 응답이다. 실제 구현은 다음 단계에서 채운다.
-@Tag(name = "회원", description = "내 정보, 프로필(아이콘·닉네임)·마케팅 동의 수정, 회원 탈퇴")
+@Tag(name = "회원", description = "내 정보, 프로필(아이콘·닉네임) 수정, 회원 탈퇴")
 @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
 @RestController
 @RequestMapping("/members/me")
 public class MemberController {
 
     private static final MemberResponse FAKE_ME = new MemberResponse(
-            7L, "설레는고양이284", new ProfileResponse("CORAL", null), SocialProvider.KAKAO, false);
+            7L, "설레는고양이284", new ProfileResponse("CORAL", null), SocialProvider.KAKAO);
 
     @Operation(
             summary = "내 정보",
@@ -60,23 +59,14 @@ public class MemberController {
     @PutMapping("/profile")
     public MemberResponse updateProfile(@Valid @RequestBody ProfileUpdateRequest request) {
         ProfileResponse profile = new ProfileResponse(request.color(), request.character());
-        return new MemberResponse(FAKE_ME.memberId(), request.nickname(), profile, FAKE_ME.provider(), FAKE_ME.marketingAgreed());
-    }
-
-    @Operation(
-            summary = "마케팅 정보 수신 동의 바꾸기",
-            description = "마이페이지 토글에서 쓴다. 언제든 바꿀 수 있고, 서버는 바꾼 기록(언제, 무엇으로)을 남긴다.")
-    @PutMapping("/marketing-agreement")
-    public MemberResponse updateMarketingAgreement(@Valid @RequestBody MarketingAgreementRequest request) {
-        return new MemberResponse(FAKE_ME.memberId(), FAKE_ME.nickname(), FAKE_ME.profile(), FAKE_ME.provider(), request.agreed());
+        return new MemberResponse(FAKE_ME.memberId(), request.nickname(), profile, FAKE_ME.provider());
     }
 
     @Operation(
             summary = "[변경 가능] 회원 탈퇴",
             description = """
                     탈퇴하면 바로 쓸 수 없게 되고, 30일 동안 보관한 뒤 완전히 삭제한다.
-                    30일 안에는 고객센터(이메일)로 복구를 요청할 수 있고, 같은 소셜 계정으로 다시 가입할 수 없다.
-                    내가 제안한 후보는 남고, 내 반응은 지워진다.
+                    30일 안에는 고객센터(이메일)로 복구를 요청할 수 있고, 같은 소셜 계정으로 다시 가입할 수 없다.                    내가 제안한 후보는 남고, 내 반응은 지워진다.
                     내가 계획자인 여행은 동행자가 있으면 가장 먼저 참여한 동행자가 계획자가 되고, 동행자가 없으면 여행이 삭제된다.
                     서버는 소셜 서비스(카카오, 네이버, Apple)와의 연결도 끊는다.
                     약관 동의 전이어도 부를 수 있다. (약관이 바뀌었을 때 "동의 또는 탈퇴"를 고를 수 있어야 하기 때문)

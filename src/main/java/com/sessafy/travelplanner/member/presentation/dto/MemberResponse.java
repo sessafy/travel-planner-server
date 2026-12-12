@@ -14,9 +14,6 @@ public record MemberResponse(
         ProfileResponse profile,
 
         @Schema(description = "가입한 소셜 로그인 종류. 본인에게만 보여 준다", example = "KAKAO")
-        SocialProvider provider,
-
-        @Schema(description = "마케팅 정보 수신 동의 여부. 마이페이지 토글에 쓴다", example = "false")
-        boolean marketingAgreed
+        SocialProvider provider
 ) {
 }

@@ -49,7 +49,6 @@ public class AuthController {
             description = """
                     로그인 응답의 signupRequired가 true일 때, 약관 동의 화면(1.6)에서 '동의하고 시작하기'를 누르면 보낸다.
                     서버는 이때 회원과 약관 동의 기록을 함께 저장하고, 닉네임과 프로필 색을 자동으로 만든 뒤 우리 토큰을 준다.
-                    마케팅 동의 여부도 이 값으로 저장된다.
 
                     실패 code
                     - 400 BAD_REQUEST: 필수 값 누락

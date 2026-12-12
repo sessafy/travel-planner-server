@@ -31,8 +31,7 @@ public class TermsController {
         return List.of(
                 new TermsResponse(1L, TermsType.SERVICE, "서비스 이용약관", 1, true, "https://example.com/terms/service"),
                 new TermsResponse(2L, TermsType.PRIVACY, "개인정보 수집·이용 동의", 1, true, "https://example.com/terms/privacy"),
-                new TermsResponse(3L, TermsType.AGE_14, "만 14세 이상입니다", 1, true, null),
-                new TermsResponse(4L, TermsType.MARKETING, "마케팅 정보 수신 동의", 1, false, "https://example.com/terms/marketing")
+                new TermsResponse(3L, TermsType.AGE_14, "만 14세 이상입니다", 1, true, null)
         );
     }
 
@@ -43,7 +42,7 @@ public class TermsController {
                     로그인 응답의 termsAgreementRequired가 true이거나, 다른 API가 TERMS_NOT_AGREED를 돌려줬을 때 보낸다.
                     처음 가입할 때의 동의는 이 API가 아니라 POST /auth/signup으로 보낸다.
                     GET /terms로 받은 현재 약관 전체에 대한 동의 여부를 보낸다.
-                    성공하면 다른 API를 쓸 수 있다. 마케팅 동의 여부도 이 값으로 저장된다.
+                    성공하면 다른 API를 쓸 수 있다.
 
                     실패 code
                     - 400 REQUIRED_TERMS_NOT_AGREED: 필수 약관 중 동의하지 않은 것이 있음
