@@ -21,7 +21,7 @@ public record CandidateReactionResponse(
         @Schema(description = "별로 수", example = "0")
         int dislikeCount,
 
-        @Schema(description = "[변경 가능] 묶음. 서버가 반응한 사람만 놓고 계산한다. NONE이면 어느 묶음에도 보여 주지 않는다", example = "ALL_LIKE")
+        @Schema(description = "묶음. 서버가 반응한 사람만 놓고 계산한다. NONE이면 어느 묶음에도 보여 주지 않는다", example = "ALL_LIKE")
         ReactionGroup group,
 
         @Schema(description = "멤버별 반응. 반응하지 않은 멤버는 들어 있지 않다")
