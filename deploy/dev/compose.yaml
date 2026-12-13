@@ -40,6 +40,8 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       # 카카오 로그인 토큰이 우리 앱 것인지 비교할 앱 ID(숫자)
       KAKAO_APP_ID: ${KAKAO_APP_ID}
+      # 우리 토큰(JWT) 서명용 비밀 키. 서버 .env에만 있다.
+      JWT_SECRET: ${JWT_SECRET}
       # 메모리 1.8GB 서버라 Java가 쓸 메모리 상한을 정해 둔다.
       JAVA_TOOL_OPTIONS: "-Xmx512m"
       # Caddy가 붙여 주는 X-Forwarded-Proto 등을 믿고, 원래 요청이 https였다고 알아듣게 한다.

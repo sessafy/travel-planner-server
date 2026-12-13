@@ -16,6 +16,13 @@ spring:
     hibernate:
       ddl-auto: validate
 
+# 우리 토큰. 비밀 키는 환경 변수 JWT_SECRET(Base64, 32바이트 이상)로만 받는다.
+# 유효기간: access 30분, refresh 30일 (2026-12-13 결정, 변경 가능)
+jwt:
+  secret: ${JWT_SECRET}
+  access-token-ttl: 30m
+  refresh-token-ttl: 30d
+
 # 카카오 로그인 토큰 확인용. 앱 ID는 카카오 개발자 콘솔 > 앱 > 일반의 숫자 "앱 ID"다.
 kakao:
   app-id: ${KAKAO_APP_ID}
