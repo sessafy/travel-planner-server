@@ -68,7 +68,7 @@ class LoginServiceTest {
     // 가입이 끝난 회원 하나를 만든다. 지금 약관 3개에 모두 동의한 상태.
     private Member signedUpMember() {
         LocalDateTime now = LocalDateTime.now(clock);
-        Member member = memberRepository.save(Member.join("설레는고양이284", "CORAL", now));
+        Member member = memberRepository.save(Member.join("설레는고양이284", "color_lavender", now));
         socialAccountRepository.save(SocialAccount.connect(member, SocialProvider.KAKAO, KAKAO_USER_ID, now));
         for (Terms terms : termsRepository.findCurrent()) {
             termsAgreementRepository.save(TermsAgreement.record(member.getId(), terms, true, now));

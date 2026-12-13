@@ -44,7 +44,7 @@ class RefreshTokenServiceTest {
         service = new RefreshTokenService(refreshTokenRepository,
                 new JwtProperties("unused", Duration.ofMinutes(30), REFRESH_TTL), clock);
         Member member = em.persistAndFlush(
-                Member.join("테스트회원", "CORAL", LocalDateTime.now(clock)));
+                Member.join("테스트회원", "color_lavender", LocalDateTime.now(clock)));
         memberId = member.getId();
     }
 

@@ -15,8 +15,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 // terms_agreements 표 한 줄 = "회원 7번이 서비스 약관 1버전에 동의함" 기록 하나.
-// 탈퇴 후에도 5년 보관(AUTH-06)이라 회원이 지워져도 남아야 한다.
-// 그래서 회원은 Member 객체로 잇지 않고 번호(memberId)만 적어 둔다. 약관은 지우지 않으니 객체로 잇는다.
+// 탈퇴 후 30일 보관 뒤 파기(AUTH-06). DB에서 회원에 외래 키(ON DELETE CASCADE)로 묶여 있어서
+// 탈퇴 30일 뒤 회원 줄을 지우면 함께 지워진다(V3).
+// 코드에서는 회원 객체가 필요 없어서 번호(memberId)만 들고 있다. 약관은 객체로 잇는다.
 @Entity
 @Table(name = "terms_agreements")
 @Getter
