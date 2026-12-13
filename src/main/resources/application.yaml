@@ -15,3 +15,8 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
+
+# 카카오 로그인 토큰 확인용. 앱 ID는 카카오 개발자 콘솔 > 앱 > 일반의 숫자 "앱 ID"다.
+kakao:
+  app-id: ${KAKAO_APP_ID}
+  api-url: https://kapi.kakao.com
