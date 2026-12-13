@@ -8,6 +8,7 @@ import com.sessafy.travelplanner.auth.infrastructure.jwt.JwtProperties;
 import com.sessafy.travelplanner.auth.infrastructure.jwt.JwtProvider;
 import com.sessafy.travelplanner.auth.infrastructure.kakao.KakaoClient;
 import com.sessafy.travelplanner.auth.infrastructure.kakao.KakaoProperties;
+import com.sessafy.travelplanner.auth.infrastructure.naver.NaverClient;
 import com.sessafy.travelplanner.common.exception.BusinessException;
 import com.sessafy.travelplanner.common.exception.ErrorCode;
 import com.sessafy.travelplanner.member.domain.Member;
@@ -42,6 +43,7 @@ class LoginServiceTest {
     private static final String TEST_SECRET = Base64.getEncoder()
             .encodeToString("test-only-secret-key-32-bytes!!!".getBytes());
     private static final String KAKAO_USER_ID = "4012345678";
+    private static final String NAVER_USER_ID = "aB3xQw9kZt7mLp2cR5vN8yT1uE4oI6pA";
 
     @Autowired private SocialAccountRepository socialAccountRepository;
     @Autowired private MemberRepository memberRepository;
@@ -60,7 +62,7 @@ class LoginServiceTest {
         JwtProperties jwtProperties = new JwtProperties(TEST_SECRET, Duration.ofMinutes(30), Duration.ofDays(30));
         signupTokenStore = new SignupTokenStore();
         jwtProvider = new JwtProvider(jwtProperties, clock);
-        loginService = new LoginService(new FakeKakaoClient(), socialAccountRepository, signupTokenStore,
+        loginService = new LoginService(new FakeKakaoClient(), new FakeNaverClient(), socialAccountRepository, signupTokenStore,
                 new TermsAgreementChecker(termsRepository, termsAgreementRepository), jwtProvider,
                 new RefreshTokenService(refreshTokenRepository, jwtProperties, clock));
     }
@@ -136,6 +138,57 @@ class LoginServiceTest {
         assertThatThrownBy(() -> loginService.login(SocialProvider.KAKAO, "fake-token"))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.SOCIAL_AUTH_FAILED);
+    }
+
+    @Test
+    void 네이버로_처음_온_사람도_임시_표를_받는다() {
+        LoginResult result = loginService.login(SocialProvider.NAVER, "naver-token");
+
+        assertThat(result.signupRequired()).isTrue();
+        assertThat(signupTokenStore.find(result.signupToken()))
+                .contains(new SignupCandidate(SocialProvider.NAVER, NAVER_USER_ID));
+    }
+
+    @Test
+    void 카카오로_가입한_사람이_네이버로_오면_다른_사람으로_본다() {
+        signedUpMember(); // KAKAO + 4012345678
+
+        LoginResult result = loginService.login(SocialProvider.NAVER, "naver-token");
+
+        // 같은 사람인지 서버는 알 수 없다(소셜마다 번호가 다르고 이메일도 받지 않는다). 새 가입으로 간다.
+        assertThat(result.signupRequired()).isTrue();
+    }
+
+    @Test
+    void 다른_앱에서_받은_민수의_네이버_토큰으로는_민수_계정에_못_들어간다() {
+        // 민수는 우리 앱에 네이버로 가입해 있다.
+        LocalDateTime now = LocalDateTime.now(clock);
+        Member minsu = memberRepository.save(Member.join("설레는고양이284", "color_lavender", now));
+        socialAccountRepository.save(SocialAccount.connect(minsu, SocialProvider.NAVER, NAVER_USER_ID, now));
+        em.flush();
+        em.clear();
+
+        // 운세 앱 토큰: 네이버는 운세 앱용 번호를 준다(앱마다 번호가 다르다).
+        LoginResult result = loginService.login(SocialProvider.NAVER, "fortune-app-token");
+
+        assertThat(result.signupRequired()).isTrue(); // 민수의 토큰이 아니라 "처음 온 사람"
+        assertThat(result.accessToken()).isNull();
+    }
+
+    // 진짜 네이버를 부르지 않는다. "naver-token"이면 우리 앱용 번호, "fortune-app-token"이면 운세 앱용 번호.
+    private static class FakeNaverClient extends NaverClient {
+        FakeNaverClient() {
+            super(RestClient.create());
+        }
+
+        @Override
+        public String fetchUserId(String accessToken) {
+            return switch (accessToken) {
+                case "naver-token" -> NAVER_USER_ID;
+                case "fortune-app-token" -> "Zt7mFortuneAppOnlyIdForMinsu0000";
+                default -> throw new BusinessException(ErrorCode.SOCIAL_AUTH_FAILED);
+            };
+        }
     }
 
     // 진짜 카카오를 부르지 않는다. "kakao-token"이면 4012345678번, 나머지는 거절.

@@ -2,6 +2,7 @@ package com.sessafy.travelplanner.auth.application;
 
 import com.sessafy.travelplanner.auth.infrastructure.jwt.JwtProvider;
 import com.sessafy.travelplanner.auth.infrastructure.kakao.KakaoClient;
+import com.sessafy.travelplanner.auth.infrastructure.naver.NaverClient;
 import com.sessafy.travelplanner.common.exception.BusinessException;
 import com.sessafy.travelplanner.common.exception.ErrorCode;
 import com.sessafy.travelplanner.member.domain.Member;
@@ -21,16 +22,19 @@ import org.springframework.transaction.annotation.Transactional;
 public class LoginService {
 
     private final KakaoClient kakaoClient;
+    private final NaverClient naverClient;
     private final SocialAccountRepository socialAccountRepository;
     private final SignupTokenStore signupTokenStore;
     private final TermsAgreementChecker termsAgreementChecker;
     private final JwtProvider jwtProvider;
     private final RefreshTokenService refreshTokenService;
 
-    public LoginService(KakaoClient kakaoClient, SocialAccountRepository socialAccountRepository,
-                        SignupTokenStore signupTokenStore, TermsAgreementChecker termsAgreementChecker,
-                        JwtProvider jwtProvider, RefreshTokenService refreshTokenService) {
+    public LoginService(KakaoClient kakaoClient, NaverClient naverClient,
+                        SocialAccountRepository socialAccountRepository, SignupTokenStore signupTokenStore,
+                        TermsAgreementChecker termsAgreementChecker, JwtProvider jwtProvider,
+                        RefreshTokenService refreshTokenService) {
         this.kakaoClient = kakaoClient;
+        this.naverClient = naverClient;
         this.socialAccountRepository = socialAccountRepository;
         this.signupTokenStore = signupTokenStore;
         this.termsAgreementChecker = termsAgreementChecker;
@@ -65,8 +69,9 @@ public class LoginService {
     private String fetchProviderUserId(SocialProvider provider, String socialToken) {
         return switch (provider) {
             case KAKAO -> kakaoClient.fetchUserId(socialToken);
-            // 네이버, Apple은 로드맵 순서대로 다음에 붙인다.
-            case NAVER, APPLE -> throw new UnsupportedOperationException(provider + " 로그인은 아직 만들지 않았습니다");
+            case NAVER -> naverClient.fetchUserId(socialToken);
+            // Apple은 다음에 붙인다.
+            case APPLE -> throw new UnsupportedOperationException(provider + " 로그인은 아직 만들지 않았습니다");
         };
     }
 }
