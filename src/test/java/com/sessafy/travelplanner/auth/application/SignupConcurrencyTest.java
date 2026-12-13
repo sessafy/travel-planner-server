@@ -36,8 +36,7 @@ class SignupConcurrencyTest {
         List<Long> memberIds = jdbc.queryForList(
                 "select member_id from social_accounts where provider_user_id = ?", Long.class, PROVIDER_USER_ID);
         for (Long memberId : memberIds) {
-            jdbc.update("delete from terms_agreements where member_id = ?", memberId);
-            jdbc.update("delete from members where id = ?", memberId); // 소셜 계정, refresh token은 CASCADE로 함께 지워진다
+            jdbc.update("delete from members where id = ?", memberId); // 소셜 계정, refresh token, 동의 기록은 CASCADE로 함께 지워진다
         }
     }
 

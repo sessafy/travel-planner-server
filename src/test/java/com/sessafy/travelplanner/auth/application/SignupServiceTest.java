@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 
 // 로컬 PostgreSQL에서 돌린다. 약관 3개는 V2 파일이 넣은 진짜 데이터를 쓴다. 테스트가 끝나면 되돌린다.
 @DataJpaTest
@@ -48,6 +49,7 @@ class SignupServiceTest {
     @Autowired private MemberRepository memberRepository;
     @Autowired private SocialAccountRepository socialAccountRepository;
     @Autowired private RefreshTokenRepository refreshTokenRepository;
+    @Autowired private TestEntityManager em;
 
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-13T01:00:00Z"), ZoneId.of("Asia/Seoul"));
     private final NicknameWords words = new NicknameWords(List.of("설레는", "배고픈"), List.of("고양이", "푸딩"));
@@ -158,6 +160,23 @@ class SignupServiceTest {
 
         Member member = memberRepository.findById(jwtProvider.parseMemberId(tokens.accessToken())).orElseThrow();
         assertThat(member.getNickname()).isEqualTo("배고픈푸딩731");
+    }
+
+    @Test
+    void 탈퇴_30일_뒤_회원_줄을_지우면_동의_기록도_함께_지워진다() {
+        IssuedTokens tokens = service(0, 0, 0, 284).signup(signupTokenStore.issue(KAKAO_USER), agreeAll());
+        Long memberId = jwtProvider.parseMemberId(tokens.accessToken());
+        em.flush();
+
+        // 30일 정리 작업이 할 일: 회원 줄 하나만 지운다. 나머지는 DB가 외래 키(CASCADE)로 지운다.
+        em.getEntityManager().createNativeQuery("delete from members where id = ?1")
+                .setParameter(1, memberId).executeUpdate();
+        em.clear();
+
+        assertThat(termsAgreementRepository.findAll())
+                .noneMatch(agreement -> agreement.getMemberId().equals(memberId));
+        assertThat(socialAccountRepository.existsByProviderAndProviderUserId(SocialProvider.KAKAO, "4012345678"))
+                .isFalse();
     }
 
     private static class FixedRandom implements RandomGenerator {
