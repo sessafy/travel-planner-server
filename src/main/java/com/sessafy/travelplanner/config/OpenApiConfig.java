@@ -18,7 +18,9 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("travel-planner API")
                         .description("""
-                                여행 계획 앱 서버 API 문서입니다. 지금은 **1차 출시 API 약속**이고, 응답은 가짜 값입니다.
+                                여행 계획 앱 서버 API 문서입니다. **1차 출시 API 약속**입니다.
+                                - 진짜로 동작하는 API: 인증(로그인, 회원가입, 토큰 재발급, 로그아웃), 약관 목록
+                                - 나머지는 아직 가짜 값을 돌려줍니다. 그래도 자물쇠 표시가 있으면 지금부터 진짜 access token이 있어야 합니다.
 
                                 ## 응답
                                 - 성공 응답은 데이터를 그대로 돌려줍니다. 성공/실패는 HTTP 상태 코드로 판단합니다.
@@ -27,6 +29,8 @@ public class OpenApiConfig {
 
                                 ## 인증
                                 - 자물쇠 표시가 있는 API는 `Authorization: Bearer {accessToken}` 헤더가 필요합니다.
+                                  - 헤더가 없거나 가짜이면 `401 INVALID_TOKEN` → 로그인 화면으로 보냅니다.
+                                  - 만료됐으면 `401 TOKEN_EXPIRED` → `POST /auth/refresh`로 새 토큰을 받고 다시 보냅니다.
                                 - 자물쇠가 없는 API는 로그인 없이 부를 수 있습니다. (로그인, 회원가입, 토큰 재발급, 약관 목록, 지역 목록, 초대 링크로 여행 미리보기)
                                 - 확정된 여행은 잠깁니다. 후보 추가·수정·삭제, 반응, 일정 편집, 여행 수정은 `409 TRIP_CONFIRMED`를 돌려줍니다.
                                   앱은 확정 후 이 버튼들을 숨기지만, 화면을 연 사이에 계획자가 확정하면 숨기기 전 화면에서 요청이 올 수 있습니다.

@@ -138,12 +138,12 @@ public class TripController {
 
     private TripDetailResponse fakeDetail(Long tripId, String title, LocalDate startDate, LocalDate endDate) {
         TripMemberResponse companion = new TripMemberResponse(
-                8L, "배고픈푸딩731", new ProfileResponse("MINT", "DOG"), TripRole.COMPANION);
+                8L, "배고픈푸딩731", new ProfileResponse("DOG"), TripRole.COMPANION);
         return new TripDetailResponse(tripId, title, FAKE_REGION, startDate, endDate,
                 TripStatus.COLLECTING, TripRole.PLANNER, "XF2KQ7", 4, List.of(fakePlanner(), companion));
     }
 
     private TripMemberResponse fakePlanner() {
-        return new TripMemberResponse(7L, "설레는고양이284", new ProfileResponse("CORAL", null), TripRole.PLANNER);
+        return new TripMemberResponse(7L, "설레는고양이284", new ProfileResponse("CORAL"), TripRole.PLANNER);
     }
 }

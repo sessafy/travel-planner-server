@@ -1,0 +1,180 @@
+package com.sessafy.travelplanner.auth.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.sessafy.travelplanner.auth.domain.RefreshTokenRepository;
+import com.sessafy.travelplanner.auth.infrastructure.jwt.JwtProperties;
+import com.sessafy.travelplanner.auth.infrastructure.jwt.JwtProvider;
+import com.sessafy.travelplanner.common.exception.BusinessException;
+import com.sessafy.travelplanner.common.exception.ErrorCode;
+import com.sessafy.travelplanner.member.application.NicknameGenerator;
+import com.sessafy.travelplanner.member.application.NicknameWords;
+import com.sessafy.travelplanner.member.application.ProfileIconPicker;
+import com.sessafy.travelplanner.member.domain.Member;
+import com.sessafy.travelplanner.member.domain.MemberRepository;
+import com.sessafy.travelplanner.member.domain.SocialAccountRepository;
+import com.sessafy.travelplanner.member.domain.SocialProvider;
+import com.sessafy.travelplanner.terms.domain.Terms;
+import com.sessafy.travelplanner.terms.domain.TermsAgreementRepository;
+import com.sessafy.travelplanner.terms.domain.TermsRepository;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayDeque;
+import java.util.Base64;
+import java.util.Deque;
+import java.util.List;
+import java.util.random.RandomGenerator;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+
+// 로컬 PostgreSQL에서 돌린다. 약관 3개는 V2 파일이 넣은 진짜 데이터를 쓴다. 테스트가 끝나면 되돌린다.
+@DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+class SignupServiceTest {
+
+    private static final String TEST_SECRET = Base64.getEncoder()
+            .encodeToString("test-only-secret-key-32-bytes!!!".getBytes());
+    private static final SignupCandidate KAKAO_USER = new SignupCandidate(SocialProvider.KAKAO, "4012345678");
+
+    @Autowired private TermsRepository termsRepository;
+    @Autowired private TermsAgreementRepository termsAgreementRepository;
+    @Autowired private MemberRepository memberRepository;
+    @Autowired private SocialAccountRepository socialAccountRepository;
+    @Autowired private RefreshTokenRepository refreshTokenRepository;
+
+    private final Clock clock = Clock.fixed(Instant.parse("2026-12-13T01:00:00Z"), ZoneId.of("Asia/Seoul"));
+    private final NicknameWords words = new NicknameWords(List.of("설레는", "배고픈"), List.of("고양이", "푸딩"));
+
+    private SignupTokenStore signupTokenStore;
+    private JwtProvider jwtProvider;
+    private List<Terms> currentTerms;
+
+    @BeforeEach
+    void setUp() {
+        signupTokenStore = new SignupTokenStore();
+        jwtProvider = new JwtProvider(
+                new JwtProperties(TEST_SECRET, Duration.ofMinutes(30), Duration.ofDays(30)), clock);
+        currentTerms = termsRepository.findCurrent();
+    }
+
+    // 닉네임 무작위는 nicknameRandom 값을 차례로, 아이콘 무작위는 iconIndex를 쓴다.
+    private SignupService service(int iconIndex, Integer... nicknameRandom) {
+        RefreshTokenService refreshTokenService = new RefreshTokenService(refreshTokenRepository,
+                new JwtProperties(TEST_SECRET, Duration.ofMinutes(30), Duration.ofDays(30)), clock);
+        return new SignupService(signupTokenStore, termsRepository, termsAgreementRepository, memberRepository,
+                socialAccountRepository, new NicknameGenerator(words, new FixedRandom(nicknameRandom)),
+                new ProfileIconPicker(new FixedRandom(iconIndex)), jwtProvider, refreshTokenService, clock);
+    }
+
+    private List<TermsConsent> agreeAll() {
+        return currentTerms.stream().map(terms -> new TermsConsent(terms.getId(), true)).toList();
+    }
+
+    @Test
+    void V2_파일로_지금_약관_3개가_들어_있다() {
+        assertThat(currentTerms).extracting(terms -> terms.getType().name())
+                .containsExactlyInAnyOrder("SERVICE", "PRIVACY", "AGE_14");
+    }
+
+    @Test
+    void 가입하면_회원_소셜계정_동의기록을_저장하고_토큰을_준다() {
+        String signupToken = signupTokenStore.issue(KAKAO_USER);
+
+        IssuedTokens tokens = service(0, 0, 0, 284).signup(signupToken, agreeAll());
+
+        Long memberId = jwtProvider.parseMemberId(tokens.accessToken());
+        Member member = memberRepository.findById(memberId).orElseThrow();
+        assertThat(member.getNickname()).isEqualTo("설레는고양이284");
+        assertThat(member.getProfileIcon()).isEqualTo("CORAL");
+        assertThat(socialAccountRepository.existsByProviderAndProviderUserId(SocialProvider.KAKAO, "4012345678"))
+                .isTrue();
+        assertThat(termsAgreementRepository.findAll())
+                .filteredOn(agreement -> agreement.getMemberId().equals(memberId))
+                .hasSize(3)
+                .allMatch(agreement -> agreement.isAgreed());
+        assertThat(tokens.refreshToken()).isNotBlank();
+        // 가입이 끝나면 임시 표는 지워진다.
+        assertThat(signupTokenStore.find(signupToken)).isEmpty();
+    }
+
+    @Test
+    void 필수_약관을_빼먹으면_400이고_임시_표는_남아서_다시_보낼_수_있다() {
+        String signupToken = signupTokenStore.issue(KAKAO_USER);
+        List<TermsConsent> oneMissing = currentTerms.stream()
+                .map(terms -> new TermsConsent(terms.getId(), terms.getType().name().equals("SERVICE")))
+                .toList();
+
+        assertThatThrownBy(() -> service(0, 0, 0, 284).signup(signupToken, oneMissing))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.REQUIRED_TERMS_NOT_AGREED);
+        assertThat(signupTokenStore.find(signupToken)).contains(KAKAO_USER);
+
+        // 체크하고 다시 보내면 성공한다.
+        assertThat(service(0, 0, 0, 284).signup(signupToken, agreeAll()).accessToken()).isNotBlank();
+    }
+
+    @Test
+    void 약관_하나를_아예_안_보내면_400() {
+        String signupToken = signupTokenStore.issue(KAKAO_USER);
+        List<TermsConsent> twoOnly = agreeAll().subList(0, 2);
+
+        assertThatThrownBy(() -> service(0, 0, 0, 284).signup(signupToken, twoOnly))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_INPUT);
+    }
+
+    @Test
+    void 임시_표가_없거나_만료됐으면_401() {
+        assertThatThrownBy(() -> service(0, 0, 0, 284).signup("made-up-token", agreeAll()))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_SIGNUP_TOKEN);
+    }
+
+    @Test
+    void 이미_가입한_소셜_계정이면_409() {
+        String first = signupTokenStore.issue(KAKAO_USER);
+        service(0, 0, 0, 284).signup(first, agreeAll());
+
+        String second = signupTokenStore.issue(KAKAO_USER);
+        assertThatThrownBy(() -> service(1, 1, 1, 731).signup(second, agreeAll()))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.ALREADY_SIGNED_UP);
+    }
+
+    @Test
+    void 닉네임이_이미_있으면_다시_만든다() {
+        memberRepository.save(Member.join("설레는고양이284", "MINT", LocalDateTime.now(clock)));
+        String signupToken = signupTokenStore.issue(KAKAO_USER);
+
+        // 첫 번째는 설레는고양이284(이미 있음), 두 번째는 배고픈푸딩731
+        IssuedTokens tokens = service(0, 0, 0, 284, 1, 1, 731).signup(signupToken, agreeAll());
+
+        Member member = memberRepository.findById(jwtProvider.parseMemberId(tokens.accessToken())).orElseThrow();
+        assertThat(member.getNickname()).isEqualTo("배고픈푸딩731");
+    }
+
+    private static class FixedRandom implements RandomGenerator {
+        private final Deque<Integer> values = new ArrayDeque<>();
+
+        FixedRandom(Integer... values) {
+            this.values.addAll(List.of(values));
+        }
+
+        @Override
+        public int nextInt(int bound) {
+            return values.removeFirst();
+        }
+
+        @Override
+        public long nextLong() {
+            throw new UnsupportedOperationException();
+        }
+    }
+}

@@ -1,0 +1,155 @@
+package com.sessafy.travelplanner.auth.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.sessafy.travelplanner.auth.domain.RefreshTokenRepository;
+import com.sessafy.travelplanner.auth.infrastructure.jwt.JwtProperties;
+import com.sessafy.travelplanner.auth.infrastructure.jwt.JwtProvider;
+import com.sessafy.travelplanner.auth.infrastructure.kakao.KakaoClient;
+import com.sessafy.travelplanner.auth.infrastructure.kakao.KakaoProperties;
+import com.sessafy.travelplanner.common.exception.BusinessException;
+import com.sessafy.travelplanner.common.exception.ErrorCode;
+import com.sessafy.travelplanner.member.domain.Member;
+import com.sessafy.travelplanner.member.domain.MemberRepository;
+import com.sessafy.travelplanner.member.domain.SocialAccount;
+import com.sessafy.travelplanner.member.domain.SocialAccountRepository;
+import com.sessafy.travelplanner.member.domain.SocialProvider;
+import com.sessafy.travelplanner.terms.application.TermsAgreementChecker;
+import com.sessafy.travelplanner.terms.domain.Terms;
+import com.sessafy.travelplanner.terms.domain.TermsAgreement;
+import com.sessafy.travelplanner.terms.domain.TermsAgreementRepository;
+import com.sessafy.travelplanner.terms.domain.TermsRepository;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.Base64;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.web.client.RestClient;
+
+// 로컬 PostgreSQL에서 돌리고 끝나면 되돌린다. 카카오는 가짜로 바꿔 끼운다.
+@DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+class LoginServiceTest {
+
+    private static final String TEST_SECRET = Base64.getEncoder()
+            .encodeToString("test-only-secret-key-32-bytes!!!".getBytes());
+    private static final String KAKAO_USER_ID = "4012345678";
+
+    @Autowired private SocialAccountRepository socialAccountRepository;
+    @Autowired private MemberRepository memberRepository;
+    @Autowired private TermsRepository termsRepository;
+    @Autowired private TermsAgreementRepository termsAgreementRepository;
+    @Autowired private RefreshTokenRepository refreshTokenRepository;
+    @Autowired private TestEntityManager em;
+
+    private final Clock clock = Clock.fixed(Instant.parse("2026-12-13T01:00:00Z"), ZoneId.of("Asia/Seoul"));
+    private SignupTokenStore signupTokenStore;
+    private JwtProvider jwtProvider;
+    private LoginService loginService;
+
+    @BeforeEach
+    void setUp() {
+        JwtProperties jwtProperties = new JwtProperties(TEST_SECRET, Duration.ofMinutes(30), Duration.ofDays(30));
+        signupTokenStore = new SignupTokenStore();
+        jwtProvider = new JwtProvider(jwtProperties, clock);
+        loginService = new LoginService(new FakeKakaoClient(), socialAccountRepository, signupTokenStore,
+                new TermsAgreementChecker(termsRepository, termsAgreementRepository), jwtProvider,
+                new RefreshTokenService(refreshTokenRepository, jwtProperties, clock));
+    }
+
+    // 가입이 끝난 회원 하나를 만든다. 지금 약관 3개에 모두 동의한 상태.
+    private Member signedUpMember() {
+        LocalDateTime now = LocalDateTime.now(clock);
+        Member member = memberRepository.save(Member.join("설레는고양이284", "CORAL", now));
+        socialAccountRepository.save(SocialAccount.connect(member, SocialProvider.KAKAO, KAKAO_USER_ID, now));
+        for (Terms terms : termsRepository.findCurrent()) {
+            termsAgreementRepository.save(TermsAgreement.record(member.getId(), terms, true, now));
+        }
+        em.flush();
+        em.clear(); // 다음 조회가 메모리가 아니라 DB에서 읽게 한다
+        return member;
+    }
+
+    @Test
+    void 처음_온_사람은_회원을_저장하지_않고_임시_표를_준다() {
+        LoginResult result = loginService.login(SocialProvider.KAKAO, "kakao-token");
+
+        assertThat(result.signupRequired()).isTrue();
+        assertThat(result.accessToken()).isNull();
+        assertThat(signupTokenStore.find(result.signupToken()))
+                .contains(new SignupCandidate(SocialProvider.KAKAO, KAKAO_USER_ID));
+        assertThat(memberRepository.count()).isZero();
+    }
+
+    @Test
+    void 가입한_회원은_우리_토큰을_받는다() {
+        Member member = signedUpMember();
+
+        LoginResult result = loginService.login(SocialProvider.KAKAO, "kakao-token");
+
+        assertThat(result.signupRequired()).isFalse();
+        assertThat(result.signupToken()).isNull();
+        assertThat(jwtProvider.parseMemberId(result.accessToken())).isEqualTo(member.getId());
+        assertThat(result.refreshToken()).isNotBlank();
+        assertThat(result.termsAgreementRequired()).isFalse();
+    }
+
+    @Test
+    void 약관이_새_버전으로_바뀌었으면_다시_동의가_필요하다() {
+        signedUpMember();
+        // 서비스 이용약관 2버전이 새로 생겼다(옛 1버전에만 동의한 상태).
+        em.getEntityManager().createNativeQuery("""
+                insert into terms (type, version, title, required, content_url, created_at)
+                values ('SERVICE', 2, '서비스 이용약관', true, 'https://example.com/v2', now())
+                """).executeUpdate();
+
+        LoginResult result = loginService.login(SocialProvider.KAKAO, "kakao-token");
+
+        assertThat(result.signupRequired()).isFalse();
+        assertThat(result.accessToken()).isNotBlank(); // 토큰은 주되
+        assertThat(result.termsAgreementRequired()).isTrue(); // 다시 동의 화면으로
+    }
+
+    @Test
+    void 탈퇴_처리된_회원은_403() {
+        Member member = signedUpMember();
+        Member saved = memberRepository.findById(member.getId()).orElseThrow();
+        saved.withdraw(LocalDateTime.now(clock));
+        em.flush();
+        em.clear();
+
+        assertThatThrownBy(() -> loginService.login(SocialProvider.KAKAO, "kakao-token"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.WITHDRAWN_MEMBER);
+    }
+
+    @Test
+    void 카카오가_거절하면_401이_그대로_나간다() {
+        assertThatThrownBy(() -> loginService.login(SocialProvider.KAKAO, "fake-token"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.SOCIAL_AUTH_FAILED);
+    }
+
+    // 진짜 카카오를 부르지 않는다. "kakao-token"이면 4012345678번, 나머지는 거절.
+    private static class FakeKakaoClient extends KakaoClient {
+        FakeKakaoClient() {
+            super(RestClient.create(), new KakaoProperties(12345L, "https://kapi.kakao.test"));
+        }
+
+        @Override
+        public String fetchUserId(String accessToken) {
+            if (accessToken.equals("kakao-token")) {
+                return KAKAO_USER_ID;
+            }
+            throw new BusinessException(ErrorCode.SOCIAL_AUTH_FAILED);
+        }
+    }
+}

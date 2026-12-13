@@ -1,7 +1,7 @@
 package com.sessafy.travelplanner.terms.presentation;
 
 import com.sessafy.travelplanner.config.OpenApiConfig;
-import com.sessafy.travelplanner.terms.domain.TermsType;
+import com.sessafy.travelplanner.terms.domain.TermsRepository;
 import com.sessafy.travelplanner.terms.presentation.dto.TermsAgreementRequest;
 import com.sessafy.travelplanner.terms.presentation.dto.TermsResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -17,22 +17,27 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-// 지금은 iOS와의 API 약속을 보여 주기 위한 가짜 응답이다. 실제 구현은 다음 단계에서 채운다.
+// 약관 목록은 진짜 DB 값이다(V2 파일이 넣은 약관). 다시 동의(POST /terms/agreements)는 아직 가짜 응답이다.
 @Tag(name = "약관", description = "약관 목록과 약관 동의")
 @RestController
 @RequestMapping("/terms")
 public class TermsController {
+
+    private final TermsRepository termsRepository;
+
+    public TermsController(TermsRepository termsRepository) {
+        this.termsRepository = termsRepository;
+    }
 
     @Operation(
             summary = "약관 목록",
             description = "현재 버전의 약관 목록을 준다. 약관 동의 화면, 약관이 바뀌었을 때의 다시 동의 화면, 마이페이지 약관 보기에 쓴다.")
     @GetMapping
     public List<TermsResponse> getTerms() {
-        return List.of(
-                new TermsResponse(1L, TermsType.SERVICE, "서비스 이용약관", 1, true, "https://example.com/terms/service"),
-                new TermsResponse(2L, TermsType.PRIVACY, "개인정보 수집·이용 동의", 1, true, "https://example.com/terms/privacy"),
-                new TermsResponse(3L, TermsType.AGE_14, "만 14세 이상입니다", 1, true, null)
-        );
+        return termsRepository.findCurrent().stream()
+                .map(terms -> new TermsResponse(terms.getId(), terms.getType(), terms.getTitle(),
+                        terms.getVersion(), terms.isRequired(), terms.getContentUrl()))
+                .toList();
     }
 
     @Operation(

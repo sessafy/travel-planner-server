@@ -177,8 +177,8 @@ public class ScheduleController {
 
     private TripDetailResponse fakeTrip(Long tripId, TripStatus status) {
         List<TripMemberResponse> members = List.of(
-                new TripMemberResponse(7L, "노을구름", new ProfileResponse("CORAL", null), TripRole.PLANNER),
-                new TripMemberResponse(8L, "여행가는구름", new ProfileResponse("MINT", "DOG"), TripRole.COMPANION));
+                new TripMemberResponse(7L, "노을구름", new ProfileResponse("CORAL"), TripRole.PLANNER),
+                new TripMemberResponse(8L, "여행가는구름", new ProfileResponse("DOG"), TripRole.COMPANION));
         return new TripDetailResponse(tripId, "강릉 바다 보러 가자", new RegionResponse("51150", "강릉", "강원 강릉"),
                 START, START.plusDays(2), status, TripRole.PLANNER, "XF2KQ7", 4, members);
     }
