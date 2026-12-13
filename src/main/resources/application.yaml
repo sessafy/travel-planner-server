@@ -23,6 +23,11 @@ jwt:
   access-token-ttl: 30m
   refresh-token-ttl: 30d
 
+# Swagger 화면 아이디·비밀번호. 팀에게만 공유한다.
+swagger:
+  username: ${SWAGGER_USERNAME}
+  password: ${SWAGGER_PASSWORD}
+
 # 카카오 로그인 토큰 확인용. 앱 ID는 카카오 개발자 콘솔 > 앱 > 일반의 숫자 "앱 ID"다.
 kakao:
   app-id: ${KAKAO_APP_ID}
