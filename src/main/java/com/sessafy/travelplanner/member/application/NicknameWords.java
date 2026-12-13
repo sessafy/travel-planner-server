@@ -20,7 +20,8 @@ public class NicknameWords {
         this(readLines("nickname/adjectives.txt"), readLines("nickname/nouns.txt"));
     }
 
-    NicknameWords(List<String> adjectives, List<String> nouns) {
+    // 테스트에서 짧은 목록을 넣을 때 쓴다.
+    public NicknameWords(List<String> adjectives, List<String> nouns) {
         if (adjectives.isEmpty() || nouns.isEmpty()) {
             throw new IllegalStateException("닉네임 단어 목록이 비어 있습니다");
         }
