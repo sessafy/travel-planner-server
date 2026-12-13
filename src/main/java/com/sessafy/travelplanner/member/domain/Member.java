@@ -56,4 +56,15 @@ public class Member {
     public static Member join(String nickname, String profileIcon, LocalDateTime now) {
         return new Member(nickname, profileIcon, now);
     }
+
+    public boolean isWithdrawn() {
+        return status == MemberStatus.WITHDRAWN;
+    }
+
+    // 탈퇴 표시만 한다. 여행·반응 정리는 탈퇴 기능(8번)에서 함께 만든다.
+    public void withdraw(LocalDateTime now) {
+        this.status = MemberStatus.WITHDRAWN;
+        this.withdrawnAt = now;
+        this.updatedAt = now;
+    }
 }

@@ -1,0 +1,72 @@
+package com.sessafy.travelplanner.auth.application;
+
+import com.sessafy.travelplanner.auth.infrastructure.jwt.JwtProvider;
+import com.sessafy.travelplanner.auth.infrastructure.kakao.KakaoClient;
+import com.sessafy.travelplanner.common.exception.BusinessException;
+import com.sessafy.travelplanner.common.exception.ErrorCode;
+import com.sessafy.travelplanner.member.domain.Member;
+import com.sessafy.travelplanner.member.domain.SocialAccount;
+import com.sessafy.travelplanner.member.domain.SocialAccountRepository;
+import com.sessafy.travelplanner.member.domain.SocialProvider;
+import com.sessafy.travelplanner.terms.application.TermsAgreementChecker;
+import java.util.Optional;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+// POST /auth/login. 소셜 토큰을 확인하고, 우리 회원인지에 따라 갈림길로 보낸다.
+//   처음 온 사람     → 회원은 저장하지 않고 가입용 임시 토큰(10분)
+//   탈퇴 처리된 회원 → 403 WITHDRAWN_MEMBER (30일 동안 재가입 불가)
+//   가입한 회원      → 우리 토큰 + 약관이 바뀌었는지
+@Service
+public class LoginService {
+
+    private final KakaoClient kakaoClient;
+    private final SocialAccountRepository socialAccountRepository;
+    private final SignupTokenStore signupTokenStore;
+    private final TermsAgreementChecker termsAgreementChecker;
+    private final JwtProvider jwtProvider;
+    private final RefreshTokenService refreshTokenService;
+
+    public LoginService(KakaoClient kakaoClient, SocialAccountRepository socialAccountRepository,
+                        SignupTokenStore signupTokenStore, TermsAgreementChecker termsAgreementChecker,
+                        JwtProvider jwtProvider, RefreshTokenService refreshTokenService) {
+        this.kakaoClient = kakaoClient;
+        this.socialAccountRepository = socialAccountRepository;
+        this.signupTokenStore = signupTokenStore;
+        this.termsAgreementChecker = termsAgreementChecker;
+        this.jwtProvider = jwtProvider;
+        this.refreshTokenService = refreshTokenService;
+    }
+
+    @Transactional
+    public LoginResult login(SocialProvider provider, String socialToken) {
+        // 회원번호는 앱이 보낸 값이 아니라 소셜이 확인해 준 값에서만 꺼낸다.
+        String providerUserId = fetchProviderUserId(provider, socialToken);
+
+        Optional<SocialAccount> socialAccount = socialAccountRepository.findWithMember(provider, providerUserId);
+        if (socialAccount.isEmpty()) {
+            String signupToken = signupTokenStore.issue(new SignupCandidate(provider, providerUserId));
+            return LoginResult.needsSignup(signupToken);
+        }
+
+        Member member = socialAccount.get().getMember();
+        // 탈퇴 후 30일이 지나면 회원 줄이 지워져서 위의 "처음 온 사람"으로 간다.
+        // 아직 남아 있으면 30일 안이라는 뜻이다.
+        if (member.isWithdrawn()) {
+            throw new BusinessException(ErrorCode.WITHDRAWN_MEMBER);
+        }
+
+        IssuedTokens tokens = new IssuedTokens(jwtProvider.createAccessToken(member.getId()),
+                refreshTokenService.issue(member.getId()));
+        boolean termsAgreementRequired = !termsAgreementChecker.hasAgreedToCurrentRequired(member.getId());
+        return LoginResult.loggedIn(tokens, termsAgreementRequired);
+    }
+
+    private String fetchProviderUserId(SocialProvider provider, String socialToken) {
+        return switch (provider) {
+            case KAKAO -> kakaoClient.fetchUserId(socialToken);
+            // 네이버, Apple은 로드맵 순서대로 다음에 붙인다.
+            case NAVER, APPLE -> throw new UnsupportedOperationException(provider + " 로그인은 아직 만들지 않았습니다");
+        };
+    }
+}
