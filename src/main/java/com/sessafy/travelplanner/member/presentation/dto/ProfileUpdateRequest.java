@@ -12,11 +12,8 @@ public record ProfileUpdateRequest(
         @Pattern(regexp = "^[가-힣a-zA-Z0-9]{2,13}$")
         String nickname,
 
-        @Schema(description = "[변경 가능] 배경 색 이름표. 색 목록은 디자인이 정하면 확정한다", example = "MINT")
+        @Schema(description = "[변경 가능] 프로필 아이콘 이름표. 단색 6가지와 캐릭터 6가지, 모두 12가지 중 하나. 이름표 목록은 디자인이 정하면 확정한다", example = "CAT")
         @NotBlank
-        String color,
-
-        @Schema(description = "[변경 가능] 캐릭터 이름표. null이면 캐릭터 없이 단색만 보여 준다. 캐릭터 목록은 디자인이 정하면 확정한다", example = "CAT", nullable = true)
-        String character
+        String icon
 ) {
 }

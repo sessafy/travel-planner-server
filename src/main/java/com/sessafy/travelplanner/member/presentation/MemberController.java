@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MemberController {
 
     private static final MemberResponse FAKE_ME = new MemberResponse(
-            7L, "설레는고양이284", new ProfileResponse("CORAL", null), SocialProvider.KAKAO);
+            7L, "설레는고양이284", new ProfileResponse("CORAL"), SocialProvider.KAKAO);
 
     @Operation(
             summary = "내 정보",
@@ -47,18 +47,18 @@ public class MemberController {
     @Operation(
             summary = "[변경 가능] 프로필 변경 (아이콘·닉네임)",
             description = """
-                    프로필 변경 화면(8.6)의 저장 버튼에서 부른다. 닉네임, 색, 캐릭터를 한 번에 바꾼다.
-                    아이콘은 단색 6가지나 캐릭터 6가지 중 하나를 고른다. 단색을 고르면 character는 null이다.
+                    프로필 변경 화면(8.6)의 저장 버튼에서 부른다. 닉네임과 아이콘을 한 번에 바꾼다.
+                    아이콘은 단색 6가지와 캐릭터 6가지, 모두 12가지 중 하나를 고른다.
                     바꾸지 않은 값도 지금 값 그대로 보낸다.
-                    변경 가능한 부분: 색·캐릭터 이름표(각 6가지)는 디자인이 정하면 확정한다. 요청·응답 모양은 바뀌지 않을 예정이다.
+                    변경 가능한 부분: 아이콘 이름표 12가지는 디자인이 정하면 확정한다. 요청·응답 모양은 바뀌지 않을 예정이다.
 
                     실패 code
-                    - 400 BAD_REQUEST: 닉네임이 2~13자가 아니거나 한글·영문·숫자 말고 다른 글자가 있음, 없는 색·캐릭터
+                    - 400 BAD_REQUEST: 닉네임이 2~13자가 아니거나 한글·영문·숫자 말고 다른 글자가 있음, 없는 아이콘
                     - 409 DUPLICATE_NICKNAME: 다른 회원이 쓰는 닉네임
                     """)
     @PutMapping("/profile")
     public MemberResponse updateProfile(@Valid @RequestBody ProfileUpdateRequest request) {
-        ProfileResponse profile = new ProfileResponse(request.color(), request.character());
+        ProfileResponse profile = new ProfileResponse(request.icon());
         return new MemberResponse(FAKE_ME.memberId(), request.nickname(), profile, FAKE_ME.provider());
     }
 

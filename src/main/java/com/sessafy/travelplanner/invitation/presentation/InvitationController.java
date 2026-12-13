@@ -30,7 +30,7 @@ public class InvitationController {
             "초대 코드. 초대 링크에서 꺼낸 값. 영문 대문자와 숫자 6자리다. 소문자로 보내도 대문자로 처리한다";
 
     private static final RegionResponse FAKE_REGION = new RegionResponse("51150", "강릉", "강원 강릉");
-    private static final ProfileResponse FAKE_PLANNER_PROFILE = new ProfileResponse("CORAL", null);
+    private static final ProfileResponse FAKE_PLANNER_PROFILE = new ProfileResponse("CORAL");
 
     @Operation(
             summary = "초대 링크로 여행 미리보기",
@@ -69,7 +69,7 @@ public class InvitationController {
             @Parameter(description = CODE_DESCRIPTION, example = "XF2KQ7") @PathVariable String inviteCode) {
         TripMemberResponse planner = new TripMemberResponse(7L, "설레는고양이284", FAKE_PLANNER_PROFILE, TripRole.PLANNER);
         TripMemberResponse me = new TripMemberResponse(
-                8L, "배고픈푸딩731", new ProfileResponse("MINT", "DOG"), TripRole.COMPANION);
+                8L, "배고픈푸딩731", new ProfileResponse("DOG"), TripRole.COMPANION);
         return new TripDetailResponse(3L, "강릉 바다 여행", FAKE_REGION, LocalDate.of(2026, 12, 24),
                 LocalDate.of(2026, 12, 25), TripStatus.COLLECTING, TripRole.COMPANION, "XF2KQ7", 4,
                 List.of(planner, me));
