@@ -86,7 +86,7 @@ class SecurityTest {
 
     @Test
     void 재발급하면_새_토큰을_주고_옛_refresh_token은_다시_못_쓴다() throws Exception {
-        Member member = memberRepository.save(Member.join("설레는고양이284", "CORAL", LocalDateTime.now(clock)));
+        Member member = memberRepository.save(Member.join("설레는고양이284", "color_lavender", LocalDateTime.now(clock)));
         String refreshToken = refreshTokenService.issue(member.getId());
         String body = "{\"refreshToken\":\"" + refreshToken + "\"}";
 
@@ -102,7 +102,7 @@ class SecurityTest {
 
     @Test
     void 로그아웃은_출입증이_있어야_하고_refresh_token을_지운다() throws Exception {
-        Member member = memberRepository.save(Member.join("설레는고양이284", "CORAL", LocalDateTime.now(clock)));
+        Member member = memberRepository.save(Member.join("설레는고양이284", "color_lavender", LocalDateTime.now(clock)));
         String refreshToken = refreshTokenService.issue(member.getId());
         String body = "{\"refreshToken\":\"" + refreshToken + "\"}";
 

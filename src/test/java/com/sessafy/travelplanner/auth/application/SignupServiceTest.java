@@ -92,7 +92,7 @@ class SignupServiceTest {
         Long memberId = jwtProvider.parseMemberId(tokens.accessToken());
         Member member = memberRepository.findById(memberId).orElseThrow();
         assertThat(member.getNickname()).isEqualTo("설레는고양이284");
-        assertThat(member.getProfileIcon()).isEqualTo("CORAL");
+        assertThat(member.getProfileIcon()).isEqualTo("color_lavender"); // 단색 목록의 0번
         assertThat(socialAccountRepository.existsByProviderAndProviderUserId(SocialProvider.KAKAO, "4012345678"))
                 .isTrue();
         assertThat(termsAgreementRepository.findAll())
@@ -150,7 +150,7 @@ class SignupServiceTest {
 
     @Test
     void 닉네임이_이미_있으면_다시_만든다() {
-        memberRepository.save(Member.join("설레는고양이284", "MINT", LocalDateTime.now(clock)));
+        memberRepository.save(Member.join("설레는고양이284", "color_mint", LocalDateTime.now(clock)));
         String signupToken = signupTokenStore.issue(KAKAO_USER);
 
         // 첫 번째는 설레는고양이284(이미 있음), 두 번째는 배고픈푸딩731

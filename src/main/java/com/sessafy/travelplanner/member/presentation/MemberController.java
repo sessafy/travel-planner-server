@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MemberController {
 
     private static final MemberResponse FAKE_ME = new MemberResponse(
-            7L, "설레는고양이284", new ProfileResponse("CORAL"), SocialProvider.KAKAO);
+            7L, "설레는고양이284", new ProfileResponse("color_peach"), SocialProvider.KAKAO);
 
     @Operation(
             summary = "내 정보",
@@ -45,12 +45,11 @@ public class MemberController {
     }
 
     @Operation(
-            summary = "[변경 가능] 프로필 변경 (아이콘·닉네임)",
+            summary = "프로필 변경 (아이콘·닉네임)",
             description = """
                     프로필 변경 화면(8.6)의 저장 버튼에서 부른다. 닉네임과 아이콘을 한 번에 바꾼다.
-                    아이콘은 단색 6가지와 캐릭터 6가지, 모두 12가지 중 하나를 고른다.
+                    아이콘은 단색 6가지와 캐릭터 6가지, 모두 12가지 중 하나를 고른다. 이름표는 디자인의 이름 그대로다(icon 칸 설명 참고).
                     바꾸지 않은 값도 지금 값 그대로 보낸다.
-                    변경 가능한 부분: 아이콘 이름표 12가지는 디자인이 정하면 확정한다. 요청·응답 모양은 바뀌지 않을 예정이다.
 
                     실패 code
                     - 400 BAD_REQUEST: 닉네임이 2~13자가 아니거나 한글·영문·숫자 말고 다른 글자가 있음, 없는 아이콘
@@ -67,7 +66,8 @@ public class MemberController {
             description = """
                     탈퇴하면 바로 쓸 수 없게 되고, 30일 동안 보관한 뒤 완전히 삭제한다.
                     30일 안에는 고객센터(이메일)로 복구를 요청할 수 있고, 같은 소셜 계정으로 다시 가입할 수 없다.
-                    복구하면 닉네임과 프로필 아이콘만 되살아나고, 참여했던 여행과 반응은 돌아오지 않는다.                    내가 제안한 후보는 남고, 내 반응은 지워진다.
+                    복구하면 닉네임과 프로필 아이콘만 되살아나고, 참여했던 여행과 반응은 돌아오지 않는다.
+                    내가 제안한 후보는 남고, 내 반응은 지워진다.
                     내가 계획자인 여행은 동행자가 있으면 가장 먼저 참여한 동행자가 계획자가 되고, 동행자가 없으면 여행이 삭제된다.
                     서버는 소셜 서비스(카카오, 네이버, Apple)와의 연결도 끊는다.
                     약관 동의 전이어도 부를 수 있다. (약관이 바뀌었을 때 "동의 또는 탈퇴"를 고를 수 있어야 하기 때문)

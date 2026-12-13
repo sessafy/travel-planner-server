@@ -90,9 +90,9 @@ public class ReactionController {
     @GetMapping("/reactions")
     public ReactionStatusResponse getStatus(@PathVariable Long tripId) {
         List<MemberProgressResponse> members = List.of(
-                new MemberProgressResponse(7L, "노을구름", new ProfileResponse("CORAL"), 3, true),
-                new MemberProgressResponse(8L, "여행가는구름", new ProfileResponse("DOG"), 3, true),
-                new MemberProgressResponse(9L, "바다구름", new ProfileResponse("SKY"), 1, false));
+                new MemberProgressResponse(7L, "노을구름", new ProfileResponse("color_peach"), 3, true),
+                new MemberProgressResponse(8L, "여행가는구름", new ProfileResponse("char_momo"), 3, true),
+                new MemberProgressResponse(9L, "바다구름", new ProfileResponse("color_sky"), 1, false));
         List<CandidateReactionResponse> candidates = List.of(
                 new CandidateReactionResponse(11L, "안목해변 카페거리", List.of(1), 3, 0, ReactionGroup.ALL_LIKE,
                         List.of(new MemberReactionResponse(7L, ReactionType.LIKE),
