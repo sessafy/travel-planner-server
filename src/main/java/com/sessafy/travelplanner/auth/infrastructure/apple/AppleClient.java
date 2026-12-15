@@ -32,11 +32,14 @@ import org.springframework.web.client.RestClient;
 //
 // exchangeCode: 처음 온 사람의 교환권(authorizationCode)을 Apple refresh token으로 바꾼다.
 // 이 열쇠는 탈퇴 때 Apple 연결을 끊는 데 쓴다(앱스토어 심사 규칙).
+//
+// revoke: 열쇠로 Apple 연결을 끊는다. 가입하지 않고 떠난 사람(임시 표 만료)과 탈퇴한 회원에게 쓴다.
 @Component
 public class AppleClient {
 
     static final String ISSUER = "https://appleid.apple.com";
     private static final String TOKEN_PATH = "/auth/token";
+    private static final String REVOKE_PATH = "/auth/revoke";
 
     private final RestClient appleRestClient;
     private final AppleClientSecret clientSecret;
@@ -117,5 +120,23 @@ public class AppleClient {
             throw new BusinessException(ErrorCode.SOCIAL_AUTH_FAILED);
         }
         return body.refreshToken();
+    }
+
+    // Apple refresh token으로 "이 사용자가 우리 앱에 Apple 로그인을 허락함"을 취소한다.
+    // Apple 문서: 토큰과 그에 연결된 사용자 허락을 무효로 만든다. 그래서 같은 사람의 다른 열쇠도 함께 못 쓰게 된다고 보고 쓴다.
+    // 이미 무효인 열쇠를 보내도 Apple은 200으로 답한다. 실패(4xx, 5xx, 시간 초과)는 그대로 던진다.
+    public void revoke(String refreshToken) {
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("client_id", bundleId);
+        form.add("client_secret", clientSecret.create());
+        form.add("token", refreshToken);
+        form.add("token_type_hint", "refresh_token");
+
+        appleRestClient.post()
+                .uri(REVOKE_PATH)
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(form)
+                .retrieve()
+                .toBodilessEntity();
     }
 }

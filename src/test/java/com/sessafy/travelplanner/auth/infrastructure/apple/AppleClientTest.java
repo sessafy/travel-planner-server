@@ -28,6 +28,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 
@@ -212,6 +213,35 @@ class AppleClientTest {
 
         assertThatThrownBy(() -> appleClient.exchangeCode("apple-code", APPLE_USER_ID))
                 .isInstanceOf(HttpServerErrorException.class);
+    }
+
+    // ---- Apple 연결 끊기 ----
+
+    @Test
+    void 연결_끊기는_Apple_문서_모양대로_열쇠를_보낸다() {
+        appleServer.expect(requestTo(API_URL + "/auth/revoke"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().formDataContains(Map.of(
+                        "client_id", BUNDLE_ID,
+                        "client_secret", "test-client-secret",
+                        "token", APPLE_REFRESH_TOKEN,
+                        "token_type_hint", "refresh_token")))
+                .andRespond(withSuccess()); // Apple은 성공하면 본문 없이 200
+
+        appleClient.revoke(APPLE_REFRESH_TOKEN);
+
+        appleServer.verify();
+    }
+
+    @Test
+    void 연결_끊기를_Apple이_거절하면_던진다() {
+        appleServer.expect(requestTo(API_URL + "/auth/revoke"))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"error\": \"invalid_client\"}"));
+
+        assertThatThrownBy(() -> appleClient.revoke(APPLE_REFRESH_TOKEN))
+                .isInstanceOf(HttpClientErrorException.class);
     }
 
     private void assertRejected(String token) {

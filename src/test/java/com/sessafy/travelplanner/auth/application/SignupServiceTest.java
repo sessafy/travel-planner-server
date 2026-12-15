@@ -3,6 +3,8 @@ package com.sessafy.travelplanner.auth.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.github.benmanes.caffeine.cache.Scheduler;
+import com.github.benmanes.caffeine.cache.Ticker;
 import com.sessafy.travelplanner.auth.domain.RefreshTokenRepository;
 import com.sessafy.travelplanner.auth.infrastructure.apple.AppleProperties;
 import com.sessafy.travelplanner.auth.infrastructure.apple.AppleTokenCipher;
@@ -72,7 +74,9 @@ class SignupServiceTest {
 
     @BeforeEach
     void setUp() {
-        signupTokenStore = new SignupTokenStore();
+        // 칸이 사라질 때 처리는 SignupTokenStoreTest에서 따로 본다. 여기서는 아무것도 하지 않는다.
+        signupTokenStore = new SignupTokenStore(Ticker.systemTicker(), Scheduler.disabledScheduler(), Runnable::run,
+                candidate -> { });
         jwtProvider = new JwtProvider(
                 new JwtProperties(TEST_SECRET, Duration.ofMinutes(30), Duration.ofDays(30)), clock);
         currentTerms = termsRepository.findCurrent();
