@@ -1,7 +1,6 @@
 package com.sessafy.travelplanner.member.presentation;
 
 import com.sessafy.travelplanner.config.OpenApiConfig;
-import com.sessafy.travelplanner.member.domain.SocialProvider;
 import com.sessafy.travelplanner.member.presentation.dto.MemberResponse;
 import com.sessafy.travelplanner.member.presentation.dto.ProfileResponse;
 import com.sessafy.travelplanner.member.presentation.dto.ProfileUpdateRequest;
@@ -27,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MemberController {
 
     private static final MemberResponse FAKE_ME = new MemberResponse(
-            7L, "설레는고양이284", new ProfileResponse("color_peach"), SocialProvider.KAKAO);
+            7L, "설레는고양이284", new ProfileResponse("color_peach"));
 
     @Operation(
             summary = "내 정보",
@@ -58,7 +57,7 @@ public class MemberController {
     @PutMapping("/profile")
     public MemberResponse updateProfile(@Valid @RequestBody ProfileUpdateRequest request) {
         ProfileResponse profile = new ProfileResponse(request.icon());
-        return new MemberResponse(FAKE_ME.memberId(), request.nickname(), profile, FAKE_ME.provider());
+        return new MemberResponse(FAKE_ME.memberId(), request.nickname(), profile);
     }
 
     @Operation(
