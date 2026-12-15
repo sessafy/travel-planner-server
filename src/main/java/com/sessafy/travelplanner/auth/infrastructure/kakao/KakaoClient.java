@@ -4,6 +4,9 @@ import com.sessafy.travelplanner.common.exception.BusinessException;
 import com.sessafy.travelplanner.common.exception.ErrorCode;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
+import org.springframework.util.MultiValueMap;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -14,13 +17,16 @@ import org.springframework.web.client.RestClient;
 public class KakaoClient {
 
     private static final String TOKEN_INFO_PATH = "/v1/user/access_token_info";
+    private static final String UNLINK_PATH = "/v1/user/unlink";
 
     private final RestClient kakaoRestClient;
     private final long appId;
+    private final String adminKey;
 
     public KakaoClient(@Qualifier("kakaoRestClient") RestClient kakaoRestClient, KakaoProperties properties) {
         this.kakaoRestClient = kakaoRestClient;
         this.appId = properties.appId();
+        this.adminKey = properties.adminKey();
     }
 
     // 토큰이 진짜이고 우리 앱에서 발급된 것이면 카카오 회원번호를 돌려준다.
@@ -44,5 +50,21 @@ public class KakaoClient {
             throw new BusinessException(ErrorCode.SOCIAL_AUTH_FAILED);
         }
         return String.valueOf(response.id());
+    }
+
+    // 탈퇴한 회원의 카카오 연결을 끊는다. 사용자 토큰 없이 우리 어드민 키와 회원번호로 끊는다(카카오 문서: 어드민 키 방식).
+    // 카카오가 거절하거나(4xx, 5xx) 응답이 없으면 그대로 던진다. 탈퇴를 실패시킬지는 부르는 쪽이 정한다.
+    public void unlink(String kakaoUserId) {
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("target_id_type", "user_id");
+        form.add("target_id", kakaoUserId);
+
+        kakaoRestClient.post()
+                .uri(UNLINK_PATH)
+                .header(HttpHeaders.AUTHORIZATION, "KakaoAK " + adminKey)
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(form)
+                .retrieve()
+                .toBodilessEntity();
     }
 }

@@ -13,6 +13,7 @@ import com.sessafy.travelplanner.auth.infrastructure.jwt.JwtProvider;
 import com.sessafy.travelplanner.auth.infrastructure.kakao.KakaoClient;
 import com.sessafy.travelplanner.auth.infrastructure.kakao.KakaoProperties;
 import com.sessafy.travelplanner.auth.infrastructure.naver.NaverClient;
+import com.sessafy.travelplanner.auth.infrastructure.naver.NaverProperties;
 import com.sessafy.travelplanner.common.exception.BusinessException;
 import com.sessafy.travelplanner.common.exception.ErrorCode;
 import com.sessafy.travelplanner.member.domain.Member;
@@ -242,7 +243,8 @@ class LoginServiceTest {
     // 진짜 네이버를 부르지 않는다. "naver-token"이면 우리 앱용 번호, "fortune-app-token"이면 운세 앱용 번호.
     private static class FakeNaverClient extends NaverClient {
         FakeNaverClient() {
-            super(RestClient.create());
+            super(RestClient.create(), new NaverProperties("https://openapi.naver.test", "https://nid.naver.test",
+                    "test-client-id", "test-client-secret"));
         }
 
         @Override
@@ -258,7 +260,7 @@ class LoginServiceTest {
     // 진짜 카카오를 부르지 않는다. "kakao-token"이면 4012345678번, 나머지는 거절.
     private static class FakeKakaoClient extends KakaoClient {
         FakeKakaoClient() {
-            super(RestClient.create(), new KakaoProperties(12345L, "https://kapi.kakao.test"));
+            super(RestClient.create(), new KakaoProperties(12345L, "https://kapi.kakao.test", "test-admin-key"));
         }
 
         @Override

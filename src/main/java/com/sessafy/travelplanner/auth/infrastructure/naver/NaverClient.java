@@ -4,6 +4,9 @@ import com.sessafy.travelplanner.common.exception.BusinessException;
 import com.sessafy.travelplanner.common.exception.ErrorCode;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
+import org.springframework.util.MultiValueMap;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -19,12 +22,15 @@ import org.springframework.web.client.RestClient;
 public class NaverClient {
 
     private static final String PROFILE_PATH = "/v1/nid/me";
+    private static final String REVOKE_PATH = "/oauth2.0/revoke";
     private static final String SUCCESS_CODE = "00";
 
     private final RestClient naverRestClient;
+    private final NaverProperties properties;
 
-    public NaverClient(@Qualifier("naverRestClient") RestClient naverRestClient) {
+    public NaverClient(@Qualifier("naverRestClient") RestClient naverRestClient, NaverProperties properties) {
         this.naverRestClient = naverRestClient;
+        this.properties = properties;
     }
 
     // 토큰이 진짜면 네이버 회원 식별자(우리 앱 전용)를 돌려준다.
@@ -45,5 +51,25 @@ public class NaverClient {
             throw new BusinessException(ErrorCode.SOCIAL_AUTH_FAILED);
         }
         return body.response().id();
+    }
+
+    // 탈퇴한 회원의 네이버 연결을 끊는다(네이버 문서: 연동 해제 = Token Revocation).
+    // 성공하면 사용자의 "연결된 서비스 관리"에서 우리 앱이 사라진다. 이미 무효인 토큰이어도 네이버는 200으로 답한다.
+    // 사용자의 네이버 토큰이 꼭 필요하다. 서버는 네이버 토큰을 저장하지 않으므로 앱이 탈퇴 요청에 담아 보낸다.
+    // 주소가 API 주소(openapi)가 아니라 로그인 주소(nid)라서 전체 주소로 보낸다.
+    // 거절(4xx, 5xx)이나 응답 없음은 그대로 던진다. 탈퇴를 실패시킬지는 부르는 쪽이 정한다.
+    public void revoke(String naverAccessToken) {
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("client_id", properties.clientId());
+        form.add("client_secret", properties.clientSecret());
+        form.add("token", naverAccessToken);
+        form.add("token_type_hint", "access_token");
+
+        naverRestClient.post()
+                .uri(properties.authUrl() + REVOKE_PATH)
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(form)
+                .retrieve()
+                .toBodilessEntity();
     }
 }
