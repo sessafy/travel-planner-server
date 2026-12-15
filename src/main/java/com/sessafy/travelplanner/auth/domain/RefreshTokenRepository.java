@@ -14,4 +14,9 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("delete from RefreshToken r where r.tokenHash = :tokenHash")
     int deleteByTokenHash(@Param("tokenHash") String tokenHash);
+
+    // 탈퇴 때 그 회원의 열쇠를 기기 수와 상관없이 모두 지운다. 그러면 어느 기기에서도 재발급을 받을 수 없다.
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from RefreshToken r where r.memberId = :memberId")
+    int deleteAllByMemberId(@Param("memberId") Long memberId);
 }

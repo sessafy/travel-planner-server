@@ -17,6 +17,7 @@ public record ProfileUpdateRequest(
                 allowableValues = {"color_lavender", "color_sky", "color_yellow", "color_mint", "color_peach", "color_gray",
                         "char_momo", "char_capcap", "char_bobo", "char_pupu", "char_nono", "char_titi"})
         @NotBlank
+        @ValidProfileIcon
         String icon
 ) {
 }

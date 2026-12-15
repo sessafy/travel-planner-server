@@ -1,7 +1,8 @@
 # 개발 서버(EC2)에서 DB, Spring 서버, Caddy(https 입구)를 함께 띄우는 설정이다.
-# 서버의 같은 폴더에 app.jar, Caddyfile, .env(DB_NAME, DB_USERNAME, DB_PASSWORD)를 두고
-# `docker compose up -d`로 실행한다.
-# 밖에서 들어오는 문은 Caddy의 80, 443뿐이다. Spring(8080)과 DB(5432)는 밖에 열지 않는다.
+# 서버의 같은 폴더에 app.jar, Caddyfile, .env를 두고 `docker compose up -d`로 실행한다.
+# .env에 넣을 키 이름은 아래 app의 environment와 같다(값은 서버 .env에만 있다).
+# 밖에서 들어오는 문은 Caddy의 80, 443뿐이다. Spring(8080)은 열지 않고,
+# DB(5432)는 서버 컴퓨터 자신(127.0.0.1)에게만 연다(SSH 터널로 DB GUI를 붙이기 위해).
 
 services:
   postgres:
@@ -12,7 +13,11 @@ services:
       POSTGRES_DB: ${DB_NAME}
       POSTGRES_USER: ${DB_USERNAME}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
-    # ports를 일부러 적지 않는다. DB는 같은 compose 안의 app만 접근할 수 있다.
+    # 서버 컴퓨터 자신에게만 문을 연다. 내 Mac의 DB GUI는 SSH 터널로 서버 안에 들어와서 이 문을 쓴다.
+    # 127.0.0.1을 빼면 모든 주소로 열려서, AWS 보안 그룹이 실수로 5432를 허용하는 순간 DB가 인터넷에 노출된다.
+    # 앱(app)은 이 문이 아니라 compose 안쪽 통로(DB_HOST: postgres)로 붙는다.
+    ports:
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -45,6 +50,17 @@ services:
       # Swagger 화면 아이디·비밀번호
       SWAGGER_USERNAME: ${SWAGGER_USERNAME}
       SWAGGER_PASSWORD: ${SWAGGER_PASSWORD}
+      # 탈퇴 때 카카오 연결 끊기용 어드민 키
+      KAKAO_ADMIN_KEY: ${KAKAO_ADMIN_KEY}
+      # 탈퇴 때 네이버 연결 끊기용
+      NAVER_CLIENT_ID: ${NAVER_CLIENT_ID}
+      NAVER_CLIENT_SECRET: ${NAVER_CLIENT_SECRET}
+      # Apple 로그인: 우리 앱 주인임을 증명하는 값(.p8 키는 가운데 글자만 한 줄로)
+      APPLE_TEAM_ID: ${APPLE_TEAM_ID}
+      APPLE_KEY_ID: ${APPLE_KEY_ID}
+      APPLE_PRIVATE_KEY: ${APPLE_PRIVATE_KEY}
+      # Apple refresh token을 DB에 잠가 둘 열쇠. 한 번 정하면 절대 바꾸지 않는다(바꾸면 그 전에 잠근 값을 못 연다).
+      APPLE_TOKEN_ENCRYPTION_KEY: ${APPLE_TOKEN_ENCRYPTION_KEY}
       # 메모리 1.8GB 서버라 Java가 쓸 메모리 상한을 정해 둔다.
       JAVA_TOOL_OPTIONS: "-Xmx512m"
       # Caddy가 붙여 주는 X-Forwarded-Proto 등을 믿고, 원래 요청이 https였다고 알아듣게 한다.

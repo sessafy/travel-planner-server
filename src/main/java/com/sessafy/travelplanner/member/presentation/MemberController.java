@@ -1,7 +1,9 @@
 package com.sessafy.travelplanner.member.presentation;
 
 import com.sessafy.travelplanner.config.OpenApiConfig;
-import com.sessafy.travelplanner.member.domain.SocialProvider;
+import com.sessafy.travelplanner.member.application.MemberInfo;
+import com.sessafy.travelplanner.member.application.MemberService;
+import com.sessafy.travelplanner.member.application.WithdrawalService;
 import com.sessafy.travelplanner.member.presentation.dto.MemberResponse;
 import com.sessafy.travelplanner.member.presentation.dto.ProfileResponse;
 import com.sessafy.travelplanner.member.presentation.dto.ProfileUpdateRequest;
@@ -11,6 +13,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -19,15 +22,20 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-// 지금은 iOS와의 API 약속을 보여 주기 위한 가짜 응답이다. 실제 구현은 다음 단계에서 채운다.
+// 내 정보, 프로필 변경, 탈퇴 모두 진짜 DB 값을 쓴다. 탈퇴의 여행·반응 정리는 여행 기능을 만들 때 더한다.
 @Tag(name = "회원", description = "내 정보, 프로필(아이콘·닉네임) 수정, 회원 탈퇴")
 @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
 @RestController
 @RequestMapping("/members/me")
 public class MemberController {
 
-    private static final MemberResponse FAKE_ME = new MemberResponse(
-            7L, "설레는고양이284", new ProfileResponse("color_peach"), SocialProvider.KAKAO);
+    private final MemberService memberService;
+    private final WithdrawalService withdrawalService;
+
+    public MemberController(MemberService memberService, WithdrawalService withdrawalService) {
+        this.memberService = memberService;
+        this.withdrawalService = withdrawalService;
+    }
 
     @Operation(
             summary = "내 정보",
@@ -36,12 +44,13 @@ public class MemberController {
 
                     실패 code
                     - 401 TOKEN_EXPIRED: access token 만료 → POST /auth/refresh 후 다시 요청
-                    - 401 INVALID_TOKEN: 토큰이 없거나 가짜 → 로그인 화면
+                    - 401 INVALID_TOKEN: 토큰이 없거나 가짜, 또는 탈퇴한 회원의 토큰 → 로그인 화면
                     - 403 TERMS_NOT_AGREED: 약관 동의 전이거나 약관이 바뀜 → 약관 동의 화면
                     """)
     @GetMapping
-    public MemberResponse getMe() {
-        return FAKE_ME;
+    public MemberResponse getMe(@AuthenticationPrincipal Long memberId) {
+        MemberInfo me = memberService.getMe(memberId);
+        return new MemberResponse(me.memberId(), me.nickname(), new ProfileResponse(me.profileIcon()));
     }
 
     @Operation(
@@ -53,12 +62,14 @@ public class MemberController {
 
                     실패 code
                     - 400 BAD_REQUEST: 닉네임이 2~13자가 아니거나 한글·영문·숫자 말고 다른 글자가 있음, 없는 아이콘
-                    - 409 DUPLICATE_NICKNAME: 다른 회원이 쓰는 닉네임
+                    - 401 INVALID_TOKEN: 토큰이 없거나 가짜, 또는 탈퇴한 회원의 토큰 → 로그인 화면
+                    - 409 DUPLICATE_NICKNAME: 다른 회원이 쓰는 닉네임 (지금 내 닉네임을 그대로 보내는 것은 괜찮다)
                     """)
     @PutMapping("/profile")
-    public MemberResponse updateProfile(@Valid @RequestBody ProfileUpdateRequest request) {
-        ProfileResponse profile = new ProfileResponse(request.icon());
-        return new MemberResponse(FAKE_ME.memberId(), request.nickname(), profile, FAKE_ME.provider());
+    public MemberResponse updateProfile(@AuthenticationPrincipal Long memberId,
+                                        @Valid @RequestBody ProfileUpdateRequest request) {
+        MemberInfo updated = memberService.updateProfile(memberId, request.nickname(), request.icon());
+        return new MemberResponse(updated.memberId(), updated.nickname(), new ProfileResponse(updated.profileIcon()));
     }
 
     @Operation(
@@ -71,10 +82,16 @@ public class MemberController {
                     내가 계획자인 여행은 동행자가 있으면 가장 먼저 참여한 동행자가 계획자가 되고, 동행자가 없으면 여행이 삭제된다.
                     서버는 소셜 서비스(카카오, 네이버, Apple)와의 연결도 끊는다.
                     약관 동의 전이어도 부를 수 있다. (약관이 바뀌었을 때 "동의 또는 탈퇴"를 고를 수 있어야 하기 때문)
-                    성공하면 앱은 저장된 토큰을 지우고 로그인 화면으로 보낸다.
+                    성공하면 앱은 저장된 토큰을 지우고 로그인 화면으로 보낸다. (이 회원의 모든 기기의 refresh token도 서버에서 지운다)
+                    소셜 연결 끊기가 실패해도(소셜 서버 장애 등) 탈퇴는 성공(204)이다. 서버가 로그를 남기고 따로 처리한다.
+
+                    실패 code
+                    - 401 TOKEN_EXPIRED: access token 만료 → POST /auth/refresh 후 다시 요청
+                    - 401 INVALID_TOKEN: 토큰이 없거나 가짜, 또는 이미 탈퇴한 회원의 토큰 → 로그인 화면
                     """)
     @PostMapping("/withdrawal")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void withdraw(@Valid @RequestBody WithdrawalRequest request) {
+    public void withdraw(@AuthenticationPrincipal Long memberId, @Valid @RequestBody WithdrawalRequest request) {
+        withdrawalService.withdraw(memberId, request.naverAccessToken());
     }
 }
