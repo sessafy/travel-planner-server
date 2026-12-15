@@ -86,7 +86,7 @@ class LoginServiceTest {
 
     @Test
     void 처음_온_사람은_회원을_저장하지_않고_임시_표를_준다() {
-        LoginResult result = loginService.login(SocialProvider.KAKAO, "kakao-token");
+        LoginResult result = loginService.login(SocialProvider.KAKAO, "kakao-token", null);
 
         assertThat(result.signupRequired()).isTrue();
         assertThat(result.accessToken()).isNull();
@@ -99,7 +99,7 @@ class LoginServiceTest {
     void 가입한_회원은_우리_토큰을_받는다() {
         Member member = signedUpMember();
 
-        LoginResult result = loginService.login(SocialProvider.KAKAO, "kakao-token");
+        LoginResult result = loginService.login(SocialProvider.KAKAO, "kakao-token", null);
 
         assertThat(result.signupRequired()).isFalse();
         assertThat(result.signupToken()).isNull();
@@ -117,7 +117,7 @@ class LoginServiceTest {
                 values ('SERVICE', 2, '서비스 이용약관', true, 'https://example.com/v2', now())
                 """).executeUpdate();
 
-        LoginResult result = loginService.login(SocialProvider.KAKAO, "kakao-token");
+        LoginResult result = loginService.login(SocialProvider.KAKAO, "kakao-token", null);
 
         assertThat(result.signupRequired()).isFalse();
         assertThat(result.accessToken()).isNotBlank(); // 토큰은 주되
@@ -132,21 +132,21 @@ class LoginServiceTest {
         em.flush();
         em.clear();
 
-        assertThatThrownBy(() -> loginService.login(SocialProvider.KAKAO, "kakao-token"))
+        assertThatThrownBy(() -> loginService.login(SocialProvider.KAKAO, "kakao-token", null))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.WITHDRAWN_MEMBER);
     }
 
     @Test
     void 카카오가_거절하면_401이_그대로_나간다() {
-        assertThatThrownBy(() -> loginService.login(SocialProvider.KAKAO, "fake-token"))
+        assertThatThrownBy(() -> loginService.login(SocialProvider.KAKAO, "fake-token", null))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.SOCIAL_AUTH_FAILED);
     }
 
     @Test
     void 네이버로_처음_온_사람도_임시_표를_받는다() {
-        LoginResult result = loginService.login(SocialProvider.NAVER, "naver-token");
+        LoginResult result = loginService.login(SocialProvider.NAVER, "naver-token", null);
 
         assertThat(result.signupRequired()).isTrue();
         assertThat(signupTokenStore.find(result.signupToken()))
@@ -154,19 +154,39 @@ class LoginServiceTest {
     }
 
     @Test
-    void Apple로_처음_온_사람도_임시_표를_받는다() {
-        LoginResult result = loginService.login(SocialProvider.APPLE, "apple-identity-token");
+    void Apple로_처음_온_사람은_교환권을_바로_바꿔서_임시_표와_함께_보관한다() {
+        LoginResult result = loginService.login(SocialProvider.APPLE, "apple-identity-token", "apple-code");
 
         assertThat(result.signupRequired()).isTrue();
         assertThat(signupTokenStore.find(result.signupToken()))
-                .contains(new SignupCandidate(SocialProvider.APPLE, APPLE_USER_ID));
+                .contains(new SignupCandidate(SocialProvider.APPLE, APPLE_USER_ID, APPLE_REFRESH_TOKEN));
+    }
+
+    @Test
+    void Apple로_처음_왔는데_교환권이_없으면_400() {
+        assertThatThrownBy(() -> loginService.login(SocialProvider.APPLE, "apple-identity-token", null))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_INPUT);
+    }
+
+    @Test
+    void Apple로_가입한_회원은_교환권이_없어도_로그인된다() {
+        LocalDateTime now = LocalDateTime.now(clock);
+        Member member = memberRepository.save(Member.join("배고픈푸딩123", "color_sky", now));
+        socialAccountRepository.save(SocialAccount.connect(member, SocialProvider.APPLE, APPLE_USER_ID, now));
+
+        // 이미 열쇠가 DB에 있으니 다시 바꾸지 않는다. FakeAppleClient는 교환을 부르면 실패한다.
+        LoginResult result = loginService.login(SocialProvider.APPLE, "apple-identity-token", null);
+
+        assertThat(result.signupRequired()).isFalse();
+        assertThat(result.accessToken()).isNotBlank();
     }
 
     @Test
     void 카카오로_가입한_사람이_네이버로_오면_다른_사람으로_본다() {
         signedUpMember(); // KAKAO + 4012345678
 
-        LoginResult result = loginService.login(SocialProvider.NAVER, "naver-token");
+        LoginResult result = loginService.login(SocialProvider.NAVER, "naver-token", null);
 
         // 같은 사람인지 서버는 알 수 없다(소셜마다 번호가 다르고 이메일도 받지 않는다). 새 가입으로 간다.
         assertThat(result.signupRequired()).isTrue();
@@ -182,7 +202,7 @@ class LoginServiceTest {
         em.clear();
 
         // 운세 앱 토큰: 네이버는 운세 앱용 번호를 준다(앱마다 번호가 다르다).
-        LoginResult result = loginService.login(SocialProvider.NAVER, "fortune-app-token");
+        LoginResult result = loginService.login(SocialProvider.NAVER, "fortune-app-token", null);
 
         assertThat(result.signupRequired()).isTrue(); // 민수의 토큰이 아니라 "처음 온 사람"
         assertThat(result.accessToken()).isNull();

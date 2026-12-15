@@ -1,5 +1,6 @@
 package com.sessafy.travelplanner.auth.application;
 
+import com.sessafy.travelplanner.auth.infrastructure.apple.AppleTokenCipher;
 import com.sessafy.travelplanner.auth.infrastructure.jwt.JwtProvider;
 import com.sessafy.travelplanner.common.exception.BusinessException;
 import com.sessafy.travelplanner.common.exception.ErrorCode;
@@ -41,13 +42,14 @@ public class SignupService {
     private final ProfileIconPicker profileIconPicker;
     private final JwtProvider jwtProvider;
     private final RefreshTokenService refreshTokenService;
+    private final AppleTokenCipher appleTokenCipher;
     private final Clock clock;
 
     public SignupService(SignupTokenStore signupTokenStore, TermsRepository termsRepository,
                          TermsAgreementRepository termsAgreementRepository, MemberRepository memberRepository,
                          SocialAccountRepository socialAccountRepository, NicknameGenerator nicknameGenerator,
                          ProfileIconPicker profileIconPicker, JwtProvider jwtProvider,
-                         RefreshTokenService refreshTokenService, Clock clock) {
+                         RefreshTokenService refreshTokenService, AppleTokenCipher appleTokenCipher, Clock clock) {
         this.signupTokenStore = signupTokenStore;
         this.termsRepository = termsRepository;
         this.termsAgreementRepository = termsAgreementRepository;
@@ -57,6 +59,7 @@ public class SignupService {
         this.profileIconPicker = profileIconPicker;
         this.jwtProvider = jwtProvider;
         this.refreshTokenService = refreshTokenService;
+        this.appleTokenCipher = appleTokenCipher;
         this.clock = clock;
     }
 
@@ -80,7 +83,12 @@ public class SignupService {
         LocalDateTime now = LocalDateTime.now(clock);
         Member member = memberRepository.save(
                 Member.join(newUniqueNickname(), profileIconPicker.pickSolidColor(), now));
-        saveSocialAccount(SocialAccount.connect(member, candidate.provider(), candidate.providerUserId(), now));
+        SocialAccount socialAccount = SocialAccount.connect(member, candidate.provider(), candidate.providerUserId(), now);
+        if (candidate.appleRefreshToken() != null) {
+            // Apple 열쇠는 원래 값이 아니라 잠근 값만 DB에 넣는다. DB만 털려서는 열 수 없다.
+            socialAccount.storeEncryptedAppleRefreshToken(appleTokenCipher.encrypt(candidate.appleRefreshToken()));
+        }
+        saveSocialAccount(socialAccount);
         for (Terms terms : currentTerms) {
             termsAgreementRepository.save(
                     TermsAgreement.record(member.getId(), terms, agreedById.get(terms.getId()), now));

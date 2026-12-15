@@ -63,7 +63,7 @@ public class AuthController {
                     """)
     @PostMapping("/login")
     public LoginResponse login(@Valid @RequestBody LoginRequest request) {
-        LoginResult result = loginService.login(request.provider(), request.token());
+        LoginResult result = loginService.login(request.provider(), request.token(), request.authorizationCode());
         return new LoginResponse(result.signupRequired(), result.signupToken(), result.accessToken(),
                 result.refreshToken(), result.termsAgreementRequired());
     }

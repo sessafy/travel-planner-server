@@ -45,14 +45,20 @@ public class LoginService {
         this.refreshTokenService = refreshTokenService;
     }
 
+    // authorizationCode: Apple 교환권. Apple로 처음 온 사람일 때만 쓴다. 카카오·네이버는 null.
     @Transactional
-    public LoginResult login(SocialProvider provider, String socialToken) {
+    public LoginResult login(SocialProvider provider, String socialToken, String authorizationCode) {
         // 회원번호는 앱이 보낸 값이 아니라 소셜이 확인해 준 값에서만 꺼낸다.
         String providerUserId = fetchProviderUserId(provider, socialToken);
 
         Optional<SocialAccount> socialAccount = socialAccountRepository.findWithMember(provider, providerUserId);
         if (socialAccount.isEmpty()) {
-            String signupToken = signupTokenStore.issue(new SignupCandidate(provider, providerUserId));
+            // Apple 교환권은 5분짜리라 가입을 기다리지 않고 지금 바꿔서 임시 표와 함께 보관한다.
+            String appleRefreshToken = provider == SocialProvider.APPLE
+                    ? exchangeAppleCode(authorizationCode, providerUserId)
+                    : null;
+            String signupToken = signupTokenStore.issue(
+                    new SignupCandidate(provider, providerUserId, appleRefreshToken));
             return LoginResult.needsSignup(signupToken);
         }
 
@@ -67,6 +73,14 @@ public class LoginService {
                 refreshTokenService.issue(member.getId()));
         boolean termsAgreementRequired = !termsAgreementChecker.hasAgreedToCurrentRequired(member.getId());
         return LoginResult.loggedIn(tokens, termsAgreementRequired);
+    }
+
+    // 교환권이 없으면 탈퇴 때 Apple 연결을 끊을 수 없다. 앱이 빠뜨린 것이라 400으로 알린다.
+    private String exchangeAppleCode(String authorizationCode, String providerUserId) {
+        if (authorizationCode == null || authorizationCode.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        return appleClient.exchangeCode(authorizationCode, providerUserId);
     }
 
     private String fetchProviderUserId(SocialProvider provider, String socialToken) {
