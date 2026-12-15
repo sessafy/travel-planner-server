@@ -1,5 +1,6 @@
 package com.sessafy.travelplanner.auth.application;
 
+import com.sessafy.travelplanner.auth.infrastructure.apple.AppleClient;
 import com.sessafy.travelplanner.auth.infrastructure.jwt.JwtProvider;
 import com.sessafy.travelplanner.auth.infrastructure.kakao.KakaoClient;
 import com.sessafy.travelplanner.auth.infrastructure.naver.NaverClient;
@@ -23,18 +24,20 @@ public class LoginService {
 
     private final KakaoClient kakaoClient;
     private final NaverClient naverClient;
+    private final AppleClient appleClient;
     private final SocialAccountRepository socialAccountRepository;
     private final SignupTokenStore signupTokenStore;
     private final TermsAgreementChecker termsAgreementChecker;
     private final JwtProvider jwtProvider;
     private final RefreshTokenService refreshTokenService;
 
-    public LoginService(KakaoClient kakaoClient, NaverClient naverClient,
+    public LoginService(KakaoClient kakaoClient, NaverClient naverClient, AppleClient appleClient,
                         SocialAccountRepository socialAccountRepository, SignupTokenStore signupTokenStore,
                         TermsAgreementChecker termsAgreementChecker, JwtProvider jwtProvider,
                         RefreshTokenService refreshTokenService) {
         this.kakaoClient = kakaoClient;
         this.naverClient = naverClient;
+        this.appleClient = appleClient;
         this.socialAccountRepository = socialAccountRepository;
         this.signupTokenStore = signupTokenStore;
         this.termsAgreementChecker = termsAgreementChecker;
@@ -70,8 +73,7 @@ public class LoginService {
         return switch (provider) {
             case KAKAO -> kakaoClient.fetchUserId(socialToken);
             case NAVER -> naverClient.fetchUserId(socialToken);
-            // Apple은 다음에 붙인다.
-            case APPLE -> throw new UnsupportedOperationException(provider + " 로그인은 아직 만들지 않았습니다");
+            case APPLE -> appleClient.fetchUserId(socialToken);
         };
     }
 }

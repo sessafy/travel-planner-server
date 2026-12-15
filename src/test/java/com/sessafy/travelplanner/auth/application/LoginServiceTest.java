@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sessafy.travelplanner.auth.domain.RefreshTokenRepository;
+import com.sessafy.travelplanner.auth.infrastructure.apple.AppleClient;
+import com.sessafy.travelplanner.auth.infrastructure.apple.AppleProperties;
 import com.sessafy.travelplanner.auth.infrastructure.jwt.JwtProperties;
 import com.sessafy.travelplanner.auth.infrastructure.jwt.JwtProvider;
 import com.sessafy.travelplanner.auth.infrastructure.kakao.KakaoClient;
@@ -44,6 +46,7 @@ class LoginServiceTest {
             .encodeToString("test-only-secret-key-32-bytes!!!".getBytes());
     private static final String KAKAO_USER_ID = "4012345678";
     private static final String NAVER_USER_ID = "aB3xQw9kZt7mLp2cR5vN8yT1uE4oI6pA";
+    private static final String APPLE_USER_ID = "001234.0a1b2c3d4e5f60718293a4b5c6d7e8f9.0123";
 
     @Autowired private SocialAccountRepository socialAccountRepository;
     @Autowired private MemberRepository memberRepository;
@@ -62,7 +65,7 @@ class LoginServiceTest {
         JwtProperties jwtProperties = new JwtProperties(TEST_SECRET, Duration.ofMinutes(30), Duration.ofDays(30));
         signupTokenStore = new SignupTokenStore();
         jwtProvider = new JwtProvider(jwtProperties, clock);
-        loginService = new LoginService(new FakeKakaoClient(), new FakeNaverClient(), socialAccountRepository, signupTokenStore,
+        loginService = new LoginService(new FakeKakaoClient(), new FakeNaverClient(), new FakeAppleClient(clock), socialAccountRepository, signupTokenStore,
                 new TermsAgreementChecker(termsRepository, termsAgreementRepository), jwtProvider,
                 new RefreshTokenService(refreshTokenRepository, jwtProperties, clock));
     }
@@ -150,6 +153,15 @@ class LoginServiceTest {
     }
 
     @Test
+    void Apple로_처음_온_사람도_임시_표를_받는다() {
+        LoginResult result = loginService.login(SocialProvider.APPLE, "apple-identity-token");
+
+        assertThat(result.signupRequired()).isTrue();
+        assertThat(signupTokenStore.find(result.signupToken()))
+                .contains(new SignupCandidate(SocialProvider.APPLE, APPLE_USER_ID));
+    }
+
+    @Test
     void 카카오로_가입한_사람이_네이버로_오면_다른_사람으로_본다() {
         signedUpMember(); // KAKAO + 4012345678
 
@@ -173,6 +185,22 @@ class LoginServiceTest {
 
         assertThat(result.signupRequired()).isTrue(); // 민수의 토큰이 아니라 "처음 온 사람"
         assertThat(result.accessToken()).isNull();
+    }
+
+    // 진짜 Apple 쪽지를 확인하지 않는다. "apple-identity-token"이면 APPLE_USER_ID, 나머지는 거절.
+    // 쪽지 확인 자체는 AppleClientTest에서 따로 본다.
+    private static class FakeAppleClient extends AppleClient {
+        FakeAppleClient(Clock clock) {
+            super(null, new AppleProperties("com.kyh.travelplanner", "https://appleid.apple.test"), clock);
+        }
+
+        @Override
+        public String fetchUserId(String identityToken) {
+            if (identityToken.equals("apple-identity-token")) {
+                return APPLE_USER_ID;
+            }
+            throw new BusinessException(ErrorCode.SOCIAL_AUTH_FAILED);
+        }
     }
 
     // 진짜 네이버를 부르지 않는다. "naver-token"이면 우리 앱용 번호, "fortune-app-token"이면 운세 앱용 번호.
