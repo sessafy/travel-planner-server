@@ -42,3 +42,9 @@ naver:
 apple:
   bundle-id: com.kyh.travelplanner
   api-url: https://appleid.apple.com
+  # 아래는 비밀 값이라 .env로만 받는다. Team ID·Key ID·.p8은 Apple에 우리 앱 주인임을 증명할 때,
+  # 암호화 열쇠는 Apple refresh token을 DB에 잠가 둘 때 쓴다.
+  team-id: ${APPLE_TEAM_ID}
+  key-id: ${APPLE_KEY_ID}
+  private-key: ${APPLE_PRIVATE_KEY}
+  token-encryption-key: ${APPLE_TOKEN_ENCRYPTION_KEY}

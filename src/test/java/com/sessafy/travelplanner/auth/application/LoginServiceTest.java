@@ -47,6 +47,7 @@ class LoginServiceTest {
     private static final String KAKAO_USER_ID = "4012345678";
     private static final String NAVER_USER_ID = "aB3xQw9kZt7mLp2cR5vN8yT1uE4oI6pA";
     private static final String APPLE_USER_ID = "001234.0a1b2c3d4e5f60718293a4b5c6d7e8f9.0123";
+    private static final String APPLE_REFRESH_TOKEN = "r0123456789abcdef0123456789abcdef.0.abcd.test-only";
 
     @Autowired private SocialAccountRepository socialAccountRepository;
     @Autowired private MemberRepository memberRepository;
@@ -191,7 +192,18 @@ class LoginServiceTest {
     // 쪽지 확인 자체는 AppleClientTest에서 따로 본다.
     private static class FakeAppleClient extends AppleClient {
         FakeAppleClient(Clock clock) {
-            super(null, new AppleProperties("com.kyh.travelplanner", "https://appleid.apple.test"), clock);
+            super(RestClient.create(), null, null,
+                    new AppleProperties("com.kyh.travelplanner", "https://appleid.apple.test", null, null, null, null),
+                    clock);
+        }
+
+        // "apple-code"만 APPLE_USER_ID의 열쇠로 바꿔 준다. 나머지는 거절.
+        @Override
+        public String exchangeCode(String authorizationCode, String expectedUserId) {
+            if ("apple-code".equals(authorizationCode) && APPLE_USER_ID.equals(expectedUserId)) {
+                return APPLE_REFRESH_TOKEN;
+            }
+            throw new BusinessException(ErrorCode.SOCIAL_AUTH_FAILED);
         }
 
         @Override
