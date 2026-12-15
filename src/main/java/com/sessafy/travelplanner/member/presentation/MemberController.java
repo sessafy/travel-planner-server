@@ -21,15 +21,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-// 내 정보는 진짜 DB 값이다. 프로필 변경과 탈퇴는 아직 iOS와의 API 약속을 보여 주기 위한 가짜 응답이다.
+// 내 정보와 프로필 변경은 진짜 DB 값이다. 탈퇴는 아직 iOS와의 API 약속을 보여 주기 위한 가짜 응답이다.
 @Tag(name = "회원", description = "내 정보, 프로필(아이콘·닉네임) 수정, 회원 탈퇴")
 @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
 @RestController
 @RequestMapping("/members/me")
 public class MemberController {
-
-    private static final MemberResponse FAKE_ME = new MemberResponse(
-            7L, "설레는고양이284", new ProfileResponse("color_peach"));
 
     private final MemberService memberService;
 
@@ -62,12 +59,14 @@ public class MemberController {
 
                     실패 code
                     - 400 BAD_REQUEST: 닉네임이 2~13자가 아니거나 한글·영문·숫자 말고 다른 글자가 있음, 없는 아이콘
-                    - 409 DUPLICATE_NICKNAME: 다른 회원이 쓰는 닉네임
+                    - 401 INVALID_TOKEN: 토큰이 없거나 가짜, 또는 탈퇴한 회원의 토큰 → 로그인 화면
+                    - 409 DUPLICATE_NICKNAME: 다른 회원이 쓰는 닉네임 (지금 내 닉네임을 그대로 보내는 것은 괜찮다)
                     """)
     @PutMapping("/profile")
-    public MemberResponse updateProfile(@Valid @RequestBody ProfileUpdateRequest request) {
-        ProfileResponse profile = new ProfileResponse(request.icon());
-        return new MemberResponse(FAKE_ME.memberId(), request.nickname(), profile);
+    public MemberResponse updateProfile(@AuthenticationPrincipal Long memberId,
+                                        @Valid @RequestBody ProfileUpdateRequest request) {
+        MemberInfo updated = memberService.updateProfile(memberId, request.nickname(), request.icon());
+        return new MemberResponse(updated.memberId(), updated.nickname(), new ProfileResponse(updated.profileIcon()));
     }
 
     @Operation(

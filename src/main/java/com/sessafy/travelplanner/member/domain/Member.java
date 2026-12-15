@@ -61,6 +61,13 @@ public class Member {
         return status == MemberStatus.WITHDRAWN;
     }
 
+    // 프로필 변경 화면은 닉네임과 아이콘을 한 번에 저장한다. 값 검사(모양, 중복, 아이콘 목록)는 부르기 전에 끝낸다.
+    public void changeProfile(String nickname, String profileIcon, LocalDateTime now) {
+        this.nickname = nickname;
+        this.profileIcon = profileIcon;
+        this.updatedAt = now;
+    }
+
     // 탈퇴 표시만 한다. 여행·반응 정리는 탈퇴 기능(8번)에서 함께 만든다.
     public void withdraw(LocalDateTime now) {
         this.status = MemberStatus.WITHDRAWN;
