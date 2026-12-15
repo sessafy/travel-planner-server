@@ -2,6 +2,7 @@ package com.sessafy.travelplanner.member.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -152,6 +153,24 @@ class MemberControllerTest {
 
         mockMvc.perform(put("/members/me/profile").header(HttpHeaders.AUTHORIZATION, bearerFor(member.getId()))
                         .contentType(MediaType.APPLICATION_JSON).content(profileBody("부산가자", "char_momo")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
+    }
+
+    // ---- 탈퇴 ----
+    // 이 테스트는 끝나면 되돌리므로 거래가 확정되지 않는다. 그래서 소셜 연결 끊기는 불리지 않는다(확정 뒤에만 부른다).
+    // 소셜 쪽 흐름은 WithdrawalServiceTest에서 본다.
+
+    @Test
+    void 탈퇴하면_204이고_그_뒤로는_내_정보가_401() throws Exception {
+        Member member = signedUp("설레는고양이284", SocialProvider.KAKAO, "member-test-kakao-id");
+        String bearer = bearerFor(member.getId());
+
+        mockMvc.perform(post("/members/me/withdrawal").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"naverAccessToken\": null}"))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/members/me").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
     }
