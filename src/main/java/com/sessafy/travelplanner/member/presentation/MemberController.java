@@ -1,6 +1,8 @@
 package com.sessafy.travelplanner.member.presentation;
 
 import com.sessafy.travelplanner.config.OpenApiConfig;
+import com.sessafy.travelplanner.member.application.MemberInfo;
+import com.sessafy.travelplanner.member.application.MemberService;
 import com.sessafy.travelplanner.member.presentation.dto.MemberResponse;
 import com.sessafy.travelplanner.member.presentation.dto.ProfileResponse;
 import com.sessafy.travelplanner.member.presentation.dto.ProfileUpdateRequest;
@@ -10,6 +12,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -18,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-// 지금은 iOS와의 API 약속을 보여 주기 위한 가짜 응답이다. 실제 구현은 다음 단계에서 채운다.
+// 내 정보는 진짜 DB 값이다. 프로필 변경과 탈퇴는 아직 iOS와의 API 약속을 보여 주기 위한 가짜 응답이다.
 @Tag(name = "회원", description = "내 정보, 프로필(아이콘·닉네임) 수정, 회원 탈퇴")
 @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
 @RestController
@@ -28,6 +31,12 @@ public class MemberController {
     private static final MemberResponse FAKE_ME = new MemberResponse(
             7L, "설레는고양이284", new ProfileResponse("color_peach"));
 
+    private final MemberService memberService;
+
+    public MemberController(MemberService memberService) {
+        this.memberService = memberService;
+    }
+
     @Operation(
             summary = "내 정보",
             description = """
@@ -35,12 +44,13 @@ public class MemberController {
 
                     실패 code
                     - 401 TOKEN_EXPIRED: access token 만료 → POST /auth/refresh 후 다시 요청
-                    - 401 INVALID_TOKEN: 토큰이 없거나 가짜 → 로그인 화면
+                    - 401 INVALID_TOKEN: 토큰이 없거나 가짜, 또는 탈퇴한 회원의 토큰 → 로그인 화면
                     - 403 TERMS_NOT_AGREED: 약관 동의 전이거나 약관이 바뀜 → 약관 동의 화면
                     """)
     @GetMapping
-    public MemberResponse getMe() {
-        return FAKE_ME;
+    public MemberResponse getMe(@AuthenticationPrincipal Long memberId) {
+        MemberInfo me = memberService.getMe(memberId);
+        return new MemberResponse(me.memberId(), me.nickname(), new ProfileResponse(me.profileIcon()));
     }
 
     @Operation(
