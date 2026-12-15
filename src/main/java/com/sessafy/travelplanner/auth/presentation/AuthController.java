@@ -58,12 +58,13 @@ public class AuthController {
 
                     실패 code
                     - 400 BAD_REQUEST: 필수 값 누락
-                    - 401 SOCIAL_AUTH_FAILED: 소셜 토큰 확인 실패
+                    - 400 INVALID_INPUT: Apple로 처음 왔는데 authorizationCode가 없음 → Apple 로그인이면 항상 함께 보낸다
+                    - 401 SOCIAL_AUTH_FAILED: 소셜 토큰 확인 실패 (Apple은 authorizationCode가 틀렸거나 5분이 지난 경우도 포함 → 다시 로그인)
                     - 403 WITHDRAWN_MEMBER: 탈퇴한 지 30일이 안 된 소셜 계정 → 안내 팝업(1.3)을 보여 주고 로그인 화면에 머문다
                     """)
     @PostMapping("/login")
     public LoginResponse login(@Valid @RequestBody LoginRequest request) {
-        LoginResult result = loginService.login(request.provider(), request.token());
+        LoginResult result = loginService.login(request.provider(), request.token(), request.authorizationCode());
         return new LoginResponse(result.signupRequired(), result.signupToken(), result.accessToken(),
                 result.refreshToken(), result.termsAgreementRequired());
     }

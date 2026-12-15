@@ -14,7 +14,7 @@ public record LoginRequest(
         @NotBlank
         String token,
 
-        @Schema(description = "Apple 로그인일 때만 보낸다. 회원 탈퇴 때 Apple 연결 해제에 필요하다. 처음 온 사람이면 서버가 가입이 끝날 때까지 임시로 들고 있으므로 가입 요청에 다시 보내지 않는다. 카카오·네이버는 null", example = "apple-authorization-code", nullable = true)
+        @Schema(description = "Apple 로그인이면 항상 보낸다(Apple SDK가 로그인할 때마다 새로 준다). 5분 안에 한 번만 쓸 수 있으니 받은 즉시 보낸다. 처음 온 사람이면 서버가 이 값으로 Apple에서 열쇠를 받아 두고(회원 탈퇴 때 Apple 연결 해제에 필요), 가입 요청에는 다시 보내지 않는다. 이미 가입한 회원이면 서버가 쓰지 않는다. 처음 온 Apple 사용자인데 없으면 400 INVALID_INPUT. 카카오·네이버는 null", example = "apple-authorization-code", nullable = true)
         String authorizationCode
 ) {
 }

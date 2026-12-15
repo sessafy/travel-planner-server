@@ -3,7 +3,11 @@ package com.sessafy.travelplanner.auth.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.github.benmanes.caffeine.cache.Scheduler;
+import com.github.benmanes.caffeine.cache.Ticker;
 import com.sessafy.travelplanner.auth.domain.RefreshTokenRepository;
+import com.sessafy.travelplanner.auth.infrastructure.apple.AppleProperties;
+import com.sessafy.travelplanner.auth.infrastructure.apple.AppleTokenCipher;
 import com.sessafy.travelplanner.auth.infrastructure.jwt.JwtProperties;
 import com.sessafy.travelplanner.auth.infrastructure.jwt.JwtProvider;
 import com.sessafy.travelplanner.common.exception.BusinessException;
@@ -13,6 +17,7 @@ import com.sessafy.travelplanner.member.application.NicknameWords;
 import com.sessafy.travelplanner.member.application.ProfileIconPicker;
 import com.sessafy.travelplanner.member.domain.Member;
 import com.sessafy.travelplanner.member.domain.MemberRepository;
+import com.sessafy.travelplanner.member.domain.SocialAccount;
 import com.sessafy.travelplanner.member.domain.SocialAccountRepository;
 import com.sessafy.travelplanner.member.domain.SocialProvider;
 import com.sessafy.travelplanner.terms.domain.Terms;
@@ -34,6 +39,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 // 로컬 PostgreSQL에서 돌린다. 약관 3개는 V2 파일이 넣은 진짜 데이터를 쓴다. 테스트가 끝나면 되돌린다.
 @DataJpaTest
@@ -43,6 +50,10 @@ class SignupServiceTest {
     private static final String TEST_SECRET = Base64.getEncoder()
             .encodeToString("test-only-secret-key-32-bytes!!!".getBytes());
     private static final SignupCandidate KAKAO_USER = new SignupCandidate(SocialProvider.KAKAO, "4012345678");
+    private static final String APPLE_USER_ID = "001234.0a1b2c3d4e5f60718293a4b5c6d7e8f9.0123";
+    private static final String APPLE_REFRESH_TOKEN = "r0123456789abcdef0123456789abcdef.0.abcd.test-only";
+    private static final String TEST_ENCRYPTION_KEY = Base64.getEncoder()
+            .encodeToString("test-only-encryption-key-32byte!".getBytes());
 
     @Autowired private TermsRepository termsRepository;
     @Autowired private TermsAgreementRepository termsAgreementRepository;
@@ -54,13 +65,18 @@ class SignupServiceTest {
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-13T01:00:00Z"), ZoneId.of("Asia/Seoul"));
     private final NicknameWords words = new NicknameWords(List.of("설레는", "배고픈"), List.of("고양이", "푸딩"));
 
+    private final AppleTokenCipher appleTokenCipher = new AppleTokenCipher(
+            new AppleProperties("com.kyh.travelplanner", null, null, null, null, TEST_ENCRYPTION_KEY));
+
     private SignupTokenStore signupTokenStore;
     private JwtProvider jwtProvider;
     private List<Terms> currentTerms;
 
     @BeforeEach
     void setUp() {
-        signupTokenStore = new SignupTokenStore();
+        // 칸이 사라질 때 처리는 SignupTokenStoreTest에서 따로 본다. 여기서는 아무것도 하지 않는다.
+        signupTokenStore = new SignupTokenStore(Ticker.systemTicker(), Scheduler.disabledScheduler(), Runnable::run,
+                candidate -> { });
         jwtProvider = new JwtProvider(
                 new JwtProperties(TEST_SECRET, Duration.ofMinutes(30), Duration.ofDays(30)), clock);
         currentTerms = termsRepository.findCurrent();
@@ -72,7 +88,8 @@ class SignupServiceTest {
                 new JwtProperties(TEST_SECRET, Duration.ofMinutes(30), Duration.ofDays(30)), clock);
         return new SignupService(signupTokenStore, termsRepository, termsAgreementRepository, memberRepository,
                 socialAccountRepository, new NicknameGenerator(words, new FixedRandom(nicknameRandom)),
-                new ProfileIconPicker(new FixedRandom(iconIndex)), jwtProvider, refreshTokenService, clock);
+                new ProfileIconPicker(new FixedRandom(iconIndex)), jwtProvider, refreshTokenService,
+                appleTokenCipher, clock);
     }
 
     private List<TermsConsent> agreeAll() {
@@ -102,8 +119,47 @@ class SignupServiceTest {
                 .hasSize(3)
                 .allMatch(agreement -> agreement.isAgreed());
         assertThat(tokens.refreshToken()).isNotBlank();
-        // 가입이 끝나면 임시 표는 지워진다.
+    }
+
+    @Test
+    void 임시_표는_DB_확정_전에는_남아_있고_확정된_뒤에_지워진다() {
+        String signupToken = signupTokenStore.issue(KAKAO_USER);
+
+        service(0, 0, 0, 284).signup(signupToken, agreeAll());
+
+        // 이 테스트는 끝나면 되돌리는 거래 안에서 돌아서 아직 확정 전이다. 표가 남아 있어야 한다.
+        // (확정이 실패하면 afterCommit이 불리지 않으니 표가 남아서 다시 가입할 수 있다.)
+        assertThat(signupTokenStore.find(signupToken)).contains(KAKAO_USER);
+
+        // 확정이 성공한 순간을 흉내 낸다: Spring이 하듯 예약된 afterCommit을 부른다.
+        TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+
         assertThat(signupTokenStore.find(signupToken)).isEmpty();
+    }
+
+    @Test
+    void Apple로_가입하면_Apple_열쇠를_잠가서_저장한다() {
+        String signupToken = signupTokenStore.issue(
+                new SignupCandidate(SocialProvider.APPLE, APPLE_USER_ID, APPLE_REFRESH_TOKEN));
+
+        service(0, 0, 0, 284).signup(signupToken, agreeAll());
+        em.clear();
+
+        SocialAccount saved = socialAccountRepository.findWithMember(SocialProvider.APPLE, APPLE_USER_ID).orElseThrow();
+        // DB에는 원래 값이 아니라 잠근 값이 있고, 같은 열쇠로 열면 원래 값이 나온다.
+        assertThat(saved.getAppleRefreshToken()).isNotEqualTo(APPLE_REFRESH_TOKEN).doesNotContain("r0123456789");
+        assertThat(appleTokenCipher.decrypt(saved.getAppleRefreshToken())).isEqualTo(APPLE_REFRESH_TOKEN);
+    }
+
+    @Test
+    void 카카오로_가입하면_Apple_열쇠_칸은_비어_있다() {
+        String signupToken = signupTokenStore.issue(KAKAO_USER);
+
+        service(0, 0, 0, 284).signup(signupToken, agreeAll());
+        em.clear();
+
+        SocialAccount saved = socialAccountRepository.findWithMember(SocialProvider.KAKAO, "4012345678").orElseThrow();
+        assertThat(saved.getAppleRefreshToken()).isNull();
     }
 
     @Test
