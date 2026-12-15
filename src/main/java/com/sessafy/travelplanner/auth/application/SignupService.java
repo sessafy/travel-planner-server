@@ -23,6 +23,8 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 // POST /auth/signup. 약관에 동의한 처음 온 사람을 회원으로 저장하고 우리 토큰을 준다.
 // 회원, 소셜 계정, 약관 동의 기록은 하나의 거래로 저장한다. 중간에 실패하면 전부 취소된다.
@@ -94,8 +96,17 @@ public class SignupService {
                     TermsAgreement.record(member.getId(), terms, agreedById.get(terms.getId()), now));
         }
 
-        // 5. 가입이 끝났으니 임시 표를 지우고 우리 토큰을 준다.
-        signupTokenStore.remove(signupToken);
+        // 5. 임시 표는 DB 확정(커밋)이 성공한 뒤에 지운다. 지금 지우면 안 되는 이유 두 가지:
+        //    - 지운 뒤 확정 전의 짧은 순간에는 표도 없고 DB에서도 회원이 안 보인다. 그때 같은 사람의 옛 Apple 칸이
+        //      만료되면 "가입 안 하고 떠남"으로 보고 Apple 연결을 끊어 버린다.
+        //    - 확정이 실패하면 가입은 안 됐는데 표만 사라져서 다시 로그인해야 한다.
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                signupTokenStore.remove(signupToken);
+            }
+        });
+        // 6. 우리 토큰을 준다.
         return new IssuedTokens(jwtProvider.createAccessToken(member.getId()),
                 refreshTokenService.issue(member.getId()));
     }

@@ -69,5 +69,7 @@ class SignupConcurrencyTest {
         assertThat(results).containsExactlyInAnyOrder("OK", ErrorCode.ALREADY_SIGNED_UP.name());
         assertThat(jdbc.queryForObject("select count(*) from social_accounts where provider_user_id = ?",
                 Integer.class, PROVIDER_USER_ID)).isEqualTo(1);
+        // 진짜로 확정(커밋)됐으니 afterCommit이 불려서 임시 표가 지워졌다.
+        assertThat(signupTokenStore.find(signupToken)).isEmpty();
     }
 }

@@ -37,6 +37,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 // 로컬 PostgreSQL에서 돌린다. 약관 3개는 V2 파일이 넣은 진짜 데이터를 쓴다. 테스트가 끝나면 되돌린다.
 @DataJpaTest
@@ -113,7 +115,21 @@ class SignupServiceTest {
                 .hasSize(3)
                 .allMatch(agreement -> agreement.isAgreed());
         assertThat(tokens.refreshToken()).isNotBlank();
-        // 가입이 끝나면 임시 표는 지워진다.
+    }
+
+    @Test
+    void 임시_표는_DB_확정_전에는_남아_있고_확정된_뒤에_지워진다() {
+        String signupToken = signupTokenStore.issue(KAKAO_USER);
+
+        service(0, 0, 0, 284).signup(signupToken, agreeAll());
+
+        // 이 테스트는 끝나면 되돌리는 거래 안에서 돌아서 아직 확정 전이다. 표가 남아 있어야 한다.
+        // (확정이 실패하면 afterCommit이 불리지 않으니 표가 남아서 다시 가입할 수 있다.)
+        assertThat(signupTokenStore.find(signupToken)).contains(KAKAO_USER);
+
+        // 확정이 성공한 순간을 흉내 낸다: Spring이 하듯 예약된 afterCommit을 부른다.
+        TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+
         assertThat(signupTokenStore.find(signupToken)).isEmpty();
     }
 
