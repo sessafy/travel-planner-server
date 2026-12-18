@@ -34,9 +34,9 @@ public interface TripMemberRepository extends JpaRepository<TripMember, Long> {
     @Query("select tm from TripMember tm join fetch tm.member where tm.trip.id = :tripId")
     List<TripMember> findWithMemberByTripId(@Param("tripId") Long tripId);
 
-    // 탈퇴하는 회원이 들어간 여행들. 계획자면 권한을 넘기거나 여행을 지워야 해서 여행도 같이 읽는다.
-    @Query("select tm from TripMember tm join fetch tm.trip where tm.member.id = :memberId")
-    List<TripMember> findWithTripByMemberId(@Param("memberId") Long memberId);
+    // 탈퇴할 때 내가 속한 여행 번호. 작은 번호부터 잠가야 두 탈퇴가 서로를 기다리며 멈추지(교착) 않는다.
+    @Query("select tm.trip.id from TripMember tm where tm.member.id = :memberId order by tm.trip.id asc")
+    List<Long> findTripIdsByMemberId(@Param("memberId") Long memberId);
 
     // 계획자를 넘길 동행자 후보: 가장 먼저 참여한 순서(같으면 먼저 들어간 줄 번호 순).
     @Query("select tm from TripMember tm where tm.trip.id = :tripId and tm.role = com.sessafy.travelplanner.trip.domain.TripRole.COMPANION "

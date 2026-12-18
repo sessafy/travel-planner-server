@@ -26,6 +26,12 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
     @Query("select t from Trip t where t.inviteCode = :inviteCode")
     Optional<Trip> findByInviteCodeForUpdate(@Param("inviteCode") String inviteCode);
 
+    // 나가기·탈퇴: 멤버 줄을 바꾸기 전에 여행 줄을 잠근다. 계획자 탈퇴와 동행자 나가기·탈퇴가 엇갈려
+    // "계획자 없는 여행"이 남지 않게 한 번에 하나씩 처리한다.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Trip t where t.id = :id")
+    Optional<Trip> findByIdForUpdate(@Param("id") Long id);
+
     // 멤버 줄은 DB가 함께 지운다(trip_members ON DELETE CASCADE). 후보·반응·일정 표도 같은 규칙으로 만든다.
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("delete from Trip t where t.id = :id")
