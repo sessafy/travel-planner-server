@@ -14,6 +14,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -82,6 +83,22 @@ public class Trip {
         this.startDate = startDate;
         this.endDate = endDate;
         this.updatedAt = now;
+    }
+
+    // 확정과 취소의 조건(계획자, 인원, 빈 일정)은 TripService/ScheduleService가 검사한다.
+    public void confirm(LocalDateTime now) {
+        this.status = TripStatus.CONFIRMED;
+        this.updatedAt = now;
+    }
+
+    public void cancelConfirmation(LocalDateTime now) {
+        this.status = TripStatus.COLLECTING;
+        this.updatedAt = now;
+    }
+
+    // 여행 일수. 12/27 ~ 12/29 → 3 (DAY 1 ~ DAY 3)
+    public int days() {
+        return (int) ChronoUnit.DAYS.between(startDate, endDate) + 1;
     }
 
     public boolean isConfirmed() {
