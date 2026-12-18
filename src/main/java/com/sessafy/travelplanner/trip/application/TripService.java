@@ -4,6 +4,7 @@ import com.sessafy.travelplanner.common.exception.BusinessException;
 import com.sessafy.travelplanner.common.exception.ErrorCode;
 import com.sessafy.travelplanner.member.domain.Member;
 import com.sessafy.travelplanner.member.domain.MemberRepository;
+import com.sessafy.travelplanner.reaction.domain.ReactionRepository;
 import com.sessafy.travelplanner.region.domain.Region;
 import com.sessafy.travelplanner.region.domain.RegionRepository;
 import com.sessafy.travelplanner.trip.domain.DeletedTripCode;
@@ -35,17 +36,20 @@ public class TripService {
     private final TripMemberRepository tripMemberRepository;
     private final DeletedTripCodeRepository deletedTripCodeRepository;
     private final RegionRepository regionRepository;
+    private final ReactionRepository reactionRepository;
     private final MemberRepository memberRepository;
     private final InviteCodeGenerator inviteCodeGenerator;
     private final Clock clock;
 
     public TripService(TripRepository tripRepository, TripMemberRepository tripMemberRepository,
                        DeletedTripCodeRepository deletedTripCodeRepository, RegionRepository regionRepository,
-                       MemberRepository memberRepository, InviteCodeGenerator inviteCodeGenerator, Clock clock) {
+                       ReactionRepository reactionRepository, MemberRepository memberRepository,
+                       InviteCodeGenerator inviteCodeGenerator, Clock clock) {
         this.tripRepository = tripRepository;
         this.tripMemberRepository = tripMemberRepository;
         this.deletedTripCodeRepository = deletedTripCodeRepository;
         this.regionRepository = regionRepository;
+        this.reactionRepository = reactionRepository;
         this.memberRepository = memberRepository;
         this.inviteCodeGenerator = inviteCodeGenerator;
         this.clock = clock;
@@ -164,7 +168,7 @@ public class TripService {
     // ---- 나가기 ----
 
     // 동행자만. 확정된 여행에서도 나갈 수 있다.
-    // TODO(반응 덩어리): 나간 사람의 반응을 지운다. 내가 제안한 후보는 남긴다.
+    // 나간 사람의 반응은 지우고, 내가 추가한 후보는 남긴다(정책).
     @Transactional
     public void leave(Long memberId, Long tripId) {
         findActiveMember(memberId);
@@ -173,6 +177,7 @@ public class TripService {
         if (mine.isPlanner()) {
             throw new BusinessException(ErrorCode.PLANNER_CANNOT_LEAVE);
         }
+        reactionRepository.deleteMineInTrip(memberId, tripId);
         tripMemberRepository.deleteMembership(mine.getId());
     }
 
@@ -180,7 +185,7 @@ public class TripService {
 
     // 회원 탈퇴 거래 안에서 부른다. 동행자였던 여행에서는 빠지고,
     // 계획자였던 여행은 가장 먼저 참여한 동행자에게 넘기거나, 동행자가 없으면 삭제한다(정책).
-    // 내가 추가한 후보의 추가한 사람 비우기는 WithdrawalService가 한다. TODO(반응 덩어리): 내 반응 지우기
+    // 내 반응 지우기와 내가 추가한 후보의 추가한 사람 비우기는 WithdrawalService가 한다.
     @Transactional
     public void leaveAllOnWithdrawal(Long memberId) {
         for (TripMember mine : tripMemberRepository.findWithTripByMemberId(memberId)) {

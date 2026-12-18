@@ -10,6 +10,7 @@ import com.sessafy.travelplanner.member.domain.MemberRepository;
 import com.sessafy.travelplanner.member.domain.SocialAccount;
 import com.sessafy.travelplanner.member.domain.SocialAccountRepository;
 import com.sessafy.travelplanner.candidate.domain.CandidateRepository;
+import com.sessafy.travelplanner.reaction.domain.ReactionRepository;
 import com.sessafy.travelplanner.trip.application.TripService;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -23,7 +24,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 // 2) 소셜 연결 끊기: 1)이 DB에 확정된 뒤에 한다. 남의 서버를 기다리는 동안 DB 거래를 붙잡지 않고,
 //    소셜이 실패해도 우리 탈퇴는 그대로 둔다(2026-12-16 결정).
 // 소셜 계정 줄(social_accounts)은 지우지 않는다. 30일 동안 같은 소셜 계정의 재가입을 막을 때 필요하다.
-// 여행: 동행자였던 여행에서는 빠지고, 계획자였던 여행은 넘기거나 지운다(TripService). 반응 정리는 반응 기능 때 더한다.
+// 여행: 동행자였던 여행에서는 빠지고, 계획자였던 여행은 넘기거나 지운다(TripService). 내 반응은 모두 지운다.
 @Service
 public class WithdrawalService {
 
@@ -33,17 +34,20 @@ public class WithdrawalService {
     private final SocialDisconnector socialDisconnector;
     private final TripService tripService;
     private final CandidateRepository candidateRepository;
+    private final ReactionRepository reactionRepository;
     private final Clock clock;
 
     public WithdrawalService(MemberRepository memberRepository, SocialAccountRepository socialAccountRepository,
                              RefreshTokenRepository refreshTokenRepository, SocialDisconnector socialDisconnector,
-                             TripService tripService, CandidateRepository candidateRepository, Clock clock) {
+                             TripService tripService, CandidateRepository candidateRepository,
+                             ReactionRepository reactionRepository, Clock clock) {
         this.memberRepository = memberRepository;
         this.socialAccountRepository = socialAccountRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.socialDisconnector = socialDisconnector;
         this.tripService = tripService;
         this.candidateRepository = candidateRepository;
+        this.reactionRepository = reactionRepository;
         this.clock = clock;
     }
 
@@ -58,6 +62,7 @@ public class WithdrawalService {
         refreshTokenRepository.deleteAllByMemberId(memberId);
         tripService.leaveAllOnWithdrawal(memberId);
         candidateRepository.clearSuggester(memberId); // 내가 추가한 후보는 남기고 "탈퇴한 회원"으로 보이게
+        reactionRepository.deleteAllByMemberId(memberId); // 내 반응은 모두 지운다(복구해도 돌아오지 않음)
 
         socialAccountRepository.findByMemberId(memberId)
                 .map(account -> toTarget(memberId, account, naverAccessToken))

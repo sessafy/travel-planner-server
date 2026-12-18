@@ -1,11 +1,11 @@
 package com.sessafy.travelplanner.reaction.presentation;
 
 import com.sessafy.travelplanner.candidate.presentation.dto.CandidateResponse;
-import com.sessafy.travelplanner.candidate.presentation.dto.SuggesterResponse;
+import com.sessafy.travelplanner.candidate.presentation.CandidateController;
 import com.sessafy.travelplanner.config.OpenApiConfig;
 import com.sessafy.travelplanner.member.presentation.dto.ProfileResponse;
-import com.sessafy.travelplanner.reaction.domain.ReactionGroup;
-import com.sessafy.travelplanner.reaction.domain.ReactionType;
+import com.sessafy.travelplanner.reaction.application.ReactionService;
+import com.sessafy.travelplanner.reaction.application.ReactionStatus;
 import com.sessafy.travelplanner.reaction.presentation.dto.CandidateReactionResponse;
 import com.sessafy.travelplanner.reaction.presentation.dto.MemberProgressResponse;
 import com.sessafy.travelplanner.reaction.presentation.dto.MemberReactionResponse;
@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,14 +25,19 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-// 지금은 iOS와의 API 약속을 보여 주기 위한 가짜 응답이다. 실제 구현은 다음 단계에서 채운다.
+// 반응은 진짜 DB 값이다. 일정에 들어간 DAY(scheduledDays)와 확정 후 "일정에 들어간 후보만 세기"는 일정 기능에서 채운다.
+// 모든 API에서 탈퇴했거나 없는 회원의 토큰은 401 INVALID_TOKEN.
 @Tag(name = "반응", description = "좋아요/별로 남기기, 바꾸기, 취소, 반응 현황")
 @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
 @RestController
 @RequestMapping("/trips/{tripId}")
 public class ReactionController {
 
-    private static final SuggesterResponse CLOUD = new SuggesterResponse(8L, "여행가는구름");
+    private final ReactionService reactionService;
+
+    public ReactionController(ReactionService reactionService) {
+        this.reactionService = reactionService;
+    }
 
     @Operation(
             summary = "반응 남기기·바꾸기",
@@ -44,14 +50,12 @@ public class ReactionController {
                     - 409 TRIP_CONFIRMED: 확정된 여행
                     - 404 CANDIDATE_NOT_FOUND
                     - 404 TRIP_NOT_FOUND, 403 NOT_TRIP_MEMBER
+                    - 400 BAD_REQUEST: type이 없거나 LIKE·DISLIKE가 아님
                     """)
     @PutMapping("/candidates/{candidateId}/reaction")
-    public CandidateResponse react(
-            @PathVariable Long tripId, @PathVariable Long candidateId, @Valid @RequestBody ReactionRequest request) {
-        int like = request.type() == ReactionType.LIKE ? 3 : 2;
-        int dislike = request.type() == ReactionType.DISLIKE ? 1 : 0;
-        return new CandidateResponse(candidateId, "안목해변 카페거리", "강원 강릉시 창해로", "일출 보고 커피 한 잔", CLOUD,
-                List.of(1), like, dislike, request.type());
+    public CandidateResponse react(@AuthenticationPrincipal Long memberId, @PathVariable Long tripId,
+                                   @PathVariable Long candidateId, @Valid @RequestBody ReactionRequest request) {
+        return CandidateController.toResponse(reactionService.react(memberId, tripId, candidateId, request.type()));
     }
 
     @Operation(
@@ -66,9 +70,9 @@ public class ReactionController {
                     - 404 TRIP_NOT_FOUND, 403 NOT_TRIP_MEMBER
                     """)
     @DeleteMapping("/candidates/{candidateId}/reaction")
-    public CandidateResponse cancel(@PathVariable Long tripId, @PathVariable Long candidateId) {
-        return new CandidateResponse(candidateId, "안목해변 카페거리", "강원 강릉시 창해로", "일출 보고 커피 한 잔", CLOUD,
-                List.of(1), 2, 0, null);
+    public CandidateResponse cancel(@AuthenticationPrincipal Long memberId, @PathVariable Long tripId,
+                                    @PathVariable Long candidateId) {
+        return CandidateController.toResponse(reactionService.cancel(memberId, tripId, candidateId));
     }
 
     @Operation(
@@ -77,7 +81,9 @@ public class ReactionController {
                     반응 현황 탭(4.1~4.3)에서 쓴다.
                     계획자와 동행자 모두 같은 값을 받는다. 멤버별 응답 진행과 후보별 반응을 모두 준다.
                     '다시 보내기' 버튼은 계획자에게만 보여 준다. 여행 상세의 myRole이 PLANNER인지로 가린다.
-                    확정된 여행이면 일정에 들어간 후보만 놓고 센다.
+                    확정된 여행이면 일정에 들어간 후보만 놓고 센다. [지금 배포본] 일정 기능 전이라 모든 후보를 세고 scheduledDays는 빈 배열이다.
+                    응답 완료(responded): 후보가 1개 이상이고 그 후보 모두에 반응한 멤버. 후보가 하나도 없으면 아무도 응답 완료가 아니다.
+                    members는 여행 상세와 같은 순서(계획자 맨 앞, 나머지는 참여한 순서), candidates는 추가한 순서다.
 
                     묶음(group) 기준은 반응한 사람만 놓고 센다.
                     - ALL_LIKE: 모두 좋아요, MAJORITY_LIKE: 좋아요가 절반보다 많음, SPLIT: 좋아요와 별로가 같음
@@ -88,22 +94,19 @@ public class ReactionController {
                     - 404 TRIP_NOT_FOUND, 403 NOT_TRIP_MEMBER
                     """)
     @GetMapping("/reactions")
-    public ReactionStatusResponse getStatus(@PathVariable Long tripId) {
-        List<MemberProgressResponse> members = List.of(
-                new MemberProgressResponse(7L, "노을구름", new ProfileResponse("color_peach"), 3, true),
-                new MemberProgressResponse(8L, "여행가는구름", new ProfileResponse("char_momo"), 3, true),
-                new MemberProgressResponse(9L, "바다구름", new ProfileResponse("color_sky"), 1, false));
-        List<CandidateReactionResponse> candidates = List.of(
-                new CandidateReactionResponse(11L, "안목해변 카페거리", List.of(1), 3, 0, ReactionGroup.ALL_LIKE,
-                        List.of(new MemberReactionResponse(7L, ReactionType.LIKE),
-                                new MemberReactionResponse(8L, ReactionType.LIKE),
-                                new MemberReactionResponse(9L, ReactionType.LIKE))),
-                new CandidateReactionResponse(12L, "경포해변", List.of(1), 1, 1, ReactionGroup.SPLIT,
-                        List.of(new MemberReactionResponse(7L, ReactionType.DISLIKE),
-                                new MemberReactionResponse(8L, ReactionType.LIKE))),
-                new CandidateReactionResponse(13L, "강릉 중앙시장", List.of(), 0, 2, ReactionGroup.DISLIKE,
-                        List.of(new MemberReactionResponse(7L, ReactionType.DISLIKE),
-                                new MemberReactionResponse(8L, ReactionType.DISLIKE))));
-        return new ReactionStatusResponse(3, 2, members, candidates);
+    public ReactionStatusResponse getStatus(@AuthenticationPrincipal Long memberId, @PathVariable Long tripId) {
+        ReactionStatus status = reactionService.getStatus(memberId, tripId);
+        List<MemberProgressResponse> members = status.members().stream()
+                .map(member -> new MemberProgressResponse(member.memberId(), member.nickname(),
+                        new ProfileResponse(member.profileIcon()), member.reactedCount(), member.responded()))
+                .toList();
+        List<CandidateReactionResponse> candidates = status.candidates().stream()
+                .map(candidate -> new CandidateReactionResponse(candidate.candidateId(), candidate.name(),
+                        candidate.scheduledDays(), candidate.likeCount(), candidate.dislikeCount(), candidate.group(),
+                        candidate.reactions().stream()
+                                .map(reaction -> new MemberReactionResponse(reaction.memberId(), reaction.type()))
+                                .toList()))
+                .toList();
+        return new ReactionStatusResponse(status.memberCount(), status.respondedMemberCount(), members, candidates);
     }
 }
