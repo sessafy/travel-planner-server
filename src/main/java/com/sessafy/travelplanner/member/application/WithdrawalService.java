@@ -9,6 +9,7 @@ import com.sessafy.travelplanner.member.domain.Member;
 import com.sessafy.travelplanner.member.domain.MemberRepository;
 import com.sessafy.travelplanner.member.domain.SocialAccount;
 import com.sessafy.travelplanner.member.domain.SocialAccountRepository;
+import com.sessafy.travelplanner.trip.application.TripService;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import org.springframework.stereotype.Service;
@@ -21,7 +22,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 // 2) 소셜 연결 끊기: 1)이 DB에 확정된 뒤에 한다. 남의 서버를 기다리는 동안 DB 거래를 붙잡지 않고,
 //    소셜이 실패해도 우리 탈퇴는 그대로 둔다(2026-12-16 결정).
 // 소셜 계정 줄(social_accounts)은 지우지 않는다. 30일 동안 같은 소셜 계정의 재가입을 막을 때 필요하다.
-// 여행·반응 정리는 여행 기능을 만들 때 여기에 더한다.
+// 여행: 동행자였던 여행에서는 빠지고, 계획자였던 여행은 넘기거나 지운다(TripService). 반응 정리는 반응 기능 때 더한다.
 @Service
 public class WithdrawalService {
 
@@ -29,15 +30,17 @@ public class WithdrawalService {
     private final SocialAccountRepository socialAccountRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final SocialDisconnector socialDisconnector;
+    private final TripService tripService;
     private final Clock clock;
 
     public WithdrawalService(MemberRepository memberRepository, SocialAccountRepository socialAccountRepository,
                              RefreshTokenRepository refreshTokenRepository, SocialDisconnector socialDisconnector,
-                             Clock clock) {
+                             TripService tripService, Clock clock) {
         this.memberRepository = memberRepository;
         this.socialAccountRepository = socialAccountRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.socialDisconnector = socialDisconnector;
+        this.tripService = tripService;
         this.clock = clock;
     }
 
@@ -50,6 +53,7 @@ public class WithdrawalService {
 
         member.withdraw(LocalDateTime.now(clock));
         refreshTokenRepository.deleteAllByMemberId(memberId);
+        tripService.leaveAllOnWithdrawal(memberId);
 
         socialAccountRepository.findByMemberId(memberId)
                 .map(account -> toTarget(memberId, account, naverAccessToken))

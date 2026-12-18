@@ -3,8 +3,9 @@ package com.sessafy.travelplanner.trip.presentation;
 import com.sessafy.travelplanner.config.OpenApiConfig;
 import com.sessafy.travelplanner.member.presentation.dto.ProfileResponse;
 import com.sessafy.travelplanner.region.presentation.dto.RegionResponse;
-import com.sessafy.travelplanner.trip.domain.TripRole;
-import com.sessafy.travelplanner.trip.domain.TripStatus;
+import com.sessafy.travelplanner.trip.application.TripDetail;
+import com.sessafy.travelplanner.trip.application.TripService;
+import com.sessafy.travelplanner.trip.application.TripSummary;
 import com.sessafy.travelplanner.trip.presentation.dto.MyTripsResponse;
 import com.sessafy.travelplanner.trip.presentation.dto.TripCreateRequest;
 import com.sessafy.travelplanner.trip.presentation.dto.TripDetailResponse;
@@ -15,9 +16,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import java.time.LocalDate;
-import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,32 +28,38 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-// 지금은 iOS와의 API 약속을 보여 주기 위한 가짜 응답이다. 실제 구현은 다음 단계에서 채운다.
+// 여행 API는 모두 진짜 DB 값이다. 모든 API에서 탈퇴했거나 없는 회원의 토큰은 401 INVALID_TOKEN.
 @Tag(name = "여행", description = "여행 만들기, 목록, 상세, 수정, 삭제, 나가기")
 @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
 @RestController
 @RequestMapping("/trips")
 public class TripController {
 
-    private static final RegionResponse FAKE_REGION = new RegionResponse("51150", "강릉", "강원 강릉");
+    private final TripService tripService;
+
+    public TripController(TripService tripService) {
+        this.tripService = tripService;
+    }
 
     @Operation(
             summary = "여행 만들기",
             description = """
                     만든 사람이 계획자가 되고, 초대 코드가 함께 만들어진다.
                     처음에는 계획자 혼자다. 혼자서도 후보 추가, 반응, 일정 짜기를 모두 할 수 있다. (확정만 2명 이상)
+                    이름을 비우면 "시도 시군구 N박 M일"로 만든다. 당일 여행은 "0박 1일"이다. (예: 강원 강릉 0박 1일)
 
                     실패 code
                     - 400 BAD_REQUEST: 필수 값 누락, 이름이 15자 초과
                     - 400 REGION_NOT_FOUND: 없는 지역 코드
                     - 400 INVALID_TRIP_PERIOD: 시작일이 오늘(한국 시간)보다 앞, 종료일이 시작일보다 앞, 또는 99일 초과 (최대 98박 99일)
+                    - 401 INVALID_TOKEN: 토큰이 없거나 가짜, 또는 탈퇴한 회원의 토큰
                     """)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public TripDetailResponse create(@Valid @RequestBody TripCreateRequest request) {
-        String title = request.title() == null || request.title().isBlank() ? "강원 강릉 2박 3일" : request.title();
-        return new TripDetailResponse(3L, title, FAKE_REGION, request.startDate(), request.endDate(),
-                TripStatus.COLLECTING, TripRole.PLANNER, "XF2KQ7", 4, List.of(fakePlanner()));
+    public TripDetailResponse create(@AuthenticationPrincipal Long memberId,
+                                     @Valid @RequestBody TripCreateRequest request) {
+        return toResponse(tripService.create(memberId, request.title(), request.regionCode(),
+                request.startDate(), request.endDate()));
     }
 
     @Operation(
@@ -65,14 +71,8 @@ public class TripController {
                     목록이 비어 있으면 빈 홈(1.4)을 보여 준다.
                     """)
     @GetMapping
-    public MyTripsResponse getMyTrips() {
-        TripSummaryResponse collecting = new TripSummaryResponse(3L, "강릉 바다 보러 가자", FAKE_REGION,
-                LocalDate.of(2026, 12, 27), LocalDate.of(2026, 12, 29), TripStatus.COLLECTING, 3, 4, false);
-        TripSummaryResponse confirmed = new TripSummaryResponse(5L, "부산 1박 2일", new RegionResponse("26000", "부산", "부산"),
-                LocalDate.of(2027, 1, 10), LocalDate.of(2027, 1, 11), TripStatus.CONFIRMED, 4, 4, false);
-        TripSummaryResponse ended = new TripSummaryResponse(2L, "속초 당일치기", new RegionResponse("51210", "속초", "강원 속초"),
-                LocalDate.of(2026, 11, 15), LocalDate.of(2026, 11, 15), TripStatus.CONFIRMED, 2, 4, true);
-        return new MyTripsResponse(List.of(collecting, confirmed, ended));
+    public MyTripsResponse getMyTrips(@AuthenticationPrincipal Long memberId) {
+        return new MyTripsResponse(tripService.getMyTrips(memberId).stream().map(TripController::toResponse).toList());
     }
 
     @Operation(
@@ -85,27 +85,30 @@ public class TripController {
                     - 403 NOT_TRIP_MEMBER: 이 여행의 멤버가 아님
                     """)
     @GetMapping("/{tripId}")
-    public TripDetailResponse getTrip(@PathVariable Long tripId) {
-        return fakeDetail(tripId, "강릉 바다 여행", LocalDate.of(2026, 12, 24), LocalDate.of(2026, 12, 25));
+    public TripDetailResponse getTrip(@AuthenticationPrincipal Long memberId, @PathVariable Long tripId) {
+        return toResponse(tripService.getTrip(memberId, tripId));
     }
 
     @Operation(
             summary = "여행 수정",
             description = """
                     계획자만 할 수 있다. 이름과 날짜만 바꿀 수 있고, 지역은 바꿀 수 없다. (바꾸려면 여행을 새로 만든다)
+                    이름을 비우면 바뀐 날짜로 "시도 시군구 N박 M일"을 다시 만든다.
                     기간을 줄이면 범위 밖 DAY의 일정이 지워진다. 앱은 GET /trips/{tripId}/schedule로 지워질 일정이 있는지 보고 먼저 경고한다.
                     확정된 여행은 수정할 수 없다. 확정을 취소한 뒤 수정한다.
+                    이미 출발한 여행도 시작일을 그대로 보내면 이름과 종료일을 고칠 수 있다. 시작일을 바꾸면 오늘 이후여야 한다.
 
                     실패 code
-                    - 400 BAD_REQUEST, 400 INVALID_TRIP_PERIOD: 만들기와 같음
+                    - 400 BAD_REQUEST, 400 INVALID_TRIP_PERIOD: 만들기와 같음 (단, 시작일을 그대로 두면 지난 날짜여도 된다)
                     - 403 NOT_TRIP_PLANNER: 계획자가 아님
                     - 409 TRIP_CONFIRMED: 확정된 여행
                     - 404 TRIP_NOT_FOUND, 403 NOT_TRIP_MEMBER
                     """)
     @PutMapping("/{tripId}")
-    public TripDetailResponse update(@PathVariable Long tripId, @Valid @RequestBody TripUpdateRequest request) {
-        String title = request.title() == null || request.title().isBlank() ? "강원 강릉 3박 4일" : request.title();
-        return fakeDetail(tripId, title, request.startDate(), request.endDate());
+    public TripDetailResponse update(@AuthenticationPrincipal Long memberId, @PathVariable Long tripId,
+                                     @Valid @RequestBody TripUpdateRequest request) {
+        return toResponse(tripService.update(memberId, tripId, request.title(), request.startDate(),
+                request.endDate()));
     }
 
     @Operation(
@@ -119,7 +122,8 @@ public class TripController {
                     """)
     @DeleteMapping("/{tripId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long tripId) {
+    public void delete(@AuthenticationPrincipal Long memberId, @PathVariable Long tripId) {
+        tripService.delete(memberId, tripId);
     }
 
     @Operation(
@@ -134,17 +138,25 @@ public class TripController {
                     """)
     @DeleteMapping("/{tripId}/members/me")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void leave(@PathVariable Long tripId) {
+    public void leave(@AuthenticationPrincipal Long memberId, @PathVariable Long tripId) {
+        tripService.leave(memberId, tripId);
     }
 
-    private TripDetailResponse fakeDetail(Long tripId, String title, LocalDate startDate, LocalDate endDate) {
-        TripMemberResponse companion = new TripMemberResponse(
-                8L, "배고픈푸딩731", new ProfileResponse("char_momo"), TripRole.COMPANION);
-        return new TripDetailResponse(tripId, title, FAKE_REGION, startDate, endDate,
-                TripStatus.COLLECTING, TripRole.PLANNER, "XF2KQ7", 4, List.of(fakePlanner(), companion));
+    private static TripDetailResponse toResponse(TripDetail trip) {
+        return new TripDetailResponse(trip.tripId(), trip.title(),
+                new RegionResponse(trip.regionCode(), trip.regionName(), trip.regionFullName()),
+                trip.startDate(), trip.endDate(), trip.status(), trip.myRole(), trip.inviteCode(),
+                trip.maxMemberCount(),
+                trip.members().stream()
+                        .map(member -> new TripMemberResponse(member.memberId(), member.nickname(),
+                                new ProfileResponse(member.profileIcon()), member.role()))
+                        .toList());
     }
 
-    private TripMemberResponse fakePlanner() {
-        return new TripMemberResponse(7L, "설레는고양이284", new ProfileResponse("color_peach"), TripRole.PLANNER);
+    private static TripSummaryResponse toResponse(TripSummary trip) {
+        return new TripSummaryResponse(trip.tripId(), trip.title(),
+                new RegionResponse(trip.regionCode(), trip.regionName(), trip.regionFullName()),
+                trip.startDate(), trip.endDate(), trip.status(), trip.memberCount(), trip.maxMemberCount(),
+                trip.ended());
     }
 }

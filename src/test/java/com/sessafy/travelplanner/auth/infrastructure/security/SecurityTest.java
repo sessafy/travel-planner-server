@@ -58,7 +58,10 @@ class SecurityTest {
 
     @Test
     void 진짜_출입증이면_통과한다() throws Exception {
-        mockMvc.perform(get("/trips").header(HttpHeaders.AUTHORIZATION, bearer(jwtProvider.createAccessToken(7L))))
+        // /trips는 진짜 회원인지도 확인하므로 회원을 먼저 저장한다.
+        Member member = memberRepository.save(Member.join("보안테스트회원", "color_peach", LocalDateTime.now(clock)));
+
+        mockMvc.perform(get("/trips").header(HttpHeaders.AUTHORIZATION, bearer(jwtProvider.createAccessToken(member.getId()))))
                 .andExpect(status().isOk());
     }
 

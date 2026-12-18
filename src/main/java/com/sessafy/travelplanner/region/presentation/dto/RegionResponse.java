@@ -4,7 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 // 여행 응답 등 지역이 나오는 모든 곳에서 같은 모양을 쓴다.
 public record RegionResponse(
-        @Schema(description = "[변경 가능] 지역 코드. 여행을 만들 때 이 값을 보낸다. 행정구역 코드 기반 5자리 문자열이며, 실제 값은 코드표와 대조한 뒤 확정한다", example = "51150")
+        @Schema(description = "지역 코드. 여행을 만들 때 이 값을 보낸다. 행정구역 코드 기반 5자리 문자열이다. 한 번 정한 코드는 바뀌지 않는다", example = "51150")
         String code,
 
         @Schema(description = "시·군 이름. 여행 만들기의 두 번째 선택 칸에 보여 준다", example = "강릉")
