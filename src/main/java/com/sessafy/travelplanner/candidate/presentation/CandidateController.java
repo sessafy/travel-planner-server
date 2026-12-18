@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-// 후보는 진짜 DB 값이다. 반응 수·내 반응(반응 기능), 일정에 들어간 DAY와 확정 후 숨김(일정 기능)은 그 기능을 만들 때 채운다.
+// 후보는 진짜 DB 값이다. 일정에 들어간 DAY와 확정 후 숨김은 일정 기능을 만들 때 채운다.
 // 모든 API에서 탈퇴했거나 없는 회원의 토큰은 401 INVALID_TOKEN.
 @Tag(name = "후보", description = "여행지 후보 목록, 추가, 수정, 삭제")
 @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
@@ -48,8 +48,7 @@ public class CandidateController {
                     sort=ADDED(기본)는 추가한 순서, sort=REACTION은 반응 좋은 순서(좋아요 많은 순 → 별로 적은 순 → 추가한 순)다.
                     확정된 여행이면 일정에 들어간 후보만 주고, 숨긴 개수를 hiddenCandidateCount로 알려 준다.
                     7.2에서 아직 반응하지 않은 후보는 myReaction이 null인 것이다.
-                    [지금 배포본] 반응·일정 기능 전이라 likeCount·dislikeCount는 0, myReaction은 null, scheduledDays는 빈 배열이고,
-                    sort=REACTION도 추가한 순서로 준다. 확정 후 숨김도 아직 없다(hiddenCandidateCount 0). 응답 모양은 그대로다.
+                    [지금 배포본] 일정 기능 전이라 scheduledDays는 빈 배열이고, 확정 후 숨김도 아직 없다(hiddenCandidateCount 0). 응답 모양은 그대로다.
 
                     실패 code
                     - 404 TRIP_NOT_FOUND, 403 NOT_TRIP_MEMBER
@@ -125,7 +124,8 @@ public class CandidateController {
         candidateService.delete(memberId, tripId, candidateId);
     }
 
-    private static CandidateResponse toResponse(CandidateView candidate) {
+    // 반응 API(ReactionController)도 바뀐 후보 카드를 같은 모양으로 준다.
+    public static CandidateResponse toResponse(CandidateView candidate) {
         SuggesterResponse suggester = candidate.suggesterId() == null
                 ? null
                 : new SuggesterResponse(candidate.suggesterId(), candidate.suggesterNickname());
