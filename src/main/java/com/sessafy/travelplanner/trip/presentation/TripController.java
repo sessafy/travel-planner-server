@@ -96,9 +96,10 @@ public class TripController {
                     이름을 비우면 바뀐 날짜로 "시도 시군구 N박 M일"을 다시 만든다.
                     기간을 줄이면 범위 밖 DAY의 일정이 지워진다. 앱은 GET /trips/{tripId}/schedule로 지워질 일정이 있는지 보고 먼저 경고한다.
                     확정된 여행은 수정할 수 없다. 확정을 취소한 뒤 수정한다.
+                    이미 출발한 여행도 시작일을 그대로 보내면 이름과 종료일을 고칠 수 있다. 시작일을 바꾸면 오늘 이후여야 한다.
 
                     실패 code
-                    - 400 BAD_REQUEST, 400 INVALID_TRIP_PERIOD: 만들기와 같음
+                    - 400 BAD_REQUEST, 400 INVALID_TRIP_PERIOD: 만들기와 같음 (단, 시작일을 그대로 두면 지난 날짜여도 된다)
                     - 403 NOT_TRIP_PLANNER: 계획자가 아님
                     - 409 TRIP_CONFIRMED: 확정된 여행
                     - 404 TRIP_NOT_FOUND, 403 NOT_TRIP_MEMBER

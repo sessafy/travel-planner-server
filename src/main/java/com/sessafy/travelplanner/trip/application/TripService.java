@@ -129,6 +129,7 @@ public class TripService {
     // ---- 수정 ----
 
     // 계획자만, 확정 전에만. 이름과 날짜만 바꾼다(지역은 못 바꾼다).
+    // 이미 출발한 여행도 시작일을 그대로 두면 이름·종료일을 고칠 수 있다.
     // TODO(일정 덩어리): 기간을 줄이면 범위 밖 DAY의 일정을 지운다. 일정 표가 생길 때 여기에 더한다.
     @Transactional
     public TripDetail update(Long memberId, Long tripId, String title, LocalDate startDate, LocalDate endDate) {
@@ -138,7 +139,7 @@ public class TripService {
         if (trip.isConfirmed()) {
             throw new BusinessException(ErrorCode.TRIP_CONFIRMED);
         }
-        TripPeriod period = TripPeriod.validate(startDate, endDate, today());
+        TripPeriod period = TripPeriod.validateChange(startDate, endDate, today(), trip.getStartDate());
         trip.changeTitleAndPeriod(titleOrAuto(title, period, trip.getRegion()), startDate, endDate,
                 LocalDateTime.now(clock));
         return toDetail(trip, TripRole.PLANNER, tripMemberRepository.findWithMemberByTripId(tripId));

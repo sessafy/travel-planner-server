@@ -233,6 +233,18 @@ class TripControllerTest {
     }
 
     @Test
+    void 이미_출발한_여행도_시작일을_그대로_두면_이름을_바꿀_수_있다() throws Exception {
+        Trip started = savedTrip(minsu, "옛 이름", today.minusDays(1), today.plusDays(1), "TSTAC5");
+
+        updateTrip(minsu, started, tripBody("새 이름", "51150", today.minusDays(1), today.plusDays(1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("새 이름"));
+        updateTrip(minsu, started, tripBody("새 이름", "51150", today.minusDays(2), today.plusDays(1)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_TRIP_PERIOD"));
+    }
+
+    @Test
     void 동행자는_수정할_수_없다() throws Exception {
         Trip trip = savedTrip(jiyoung, "강릉", today.plusDays(5), today.plusDays(6), "TSTAC3");
         join(trip, minsu, now);
