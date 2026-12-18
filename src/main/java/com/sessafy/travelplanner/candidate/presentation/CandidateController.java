@@ -1,19 +1,21 @@
 package com.sessafy.travelplanner.candidate.presentation;
 
+import com.sessafy.travelplanner.candidate.application.CandidateList;
+import com.sessafy.travelplanner.candidate.application.CandidateService;
+import com.sessafy.travelplanner.candidate.application.CandidateView;
 import com.sessafy.travelplanner.candidate.domain.CandidateSort;
 import com.sessafy.travelplanner.candidate.presentation.dto.CandidateListResponse;
 import com.sessafy.travelplanner.candidate.presentation.dto.CandidateRequest;
 import com.sessafy.travelplanner.candidate.presentation.dto.CandidateResponse;
 import com.sessafy.travelplanner.candidate.presentation.dto.SuggesterResponse;
 import com.sessafy.travelplanner.config.OpenApiConfig;
-import com.sessafy.travelplanner.reaction.domain.ReactionType;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,15 +27,19 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-// 지금은 iOS와의 API 약속을 보여 주기 위한 가짜 응답이다. 실제 구현은 다음 단계에서 채운다.
+// 후보는 진짜 DB 값이다. 반응 수·내 반응(반응 기능), 일정에 들어간 DAY와 확정 후 숨김(일정 기능)은 그 기능을 만들 때 채운다.
+// 모든 API에서 탈퇴했거나 없는 회원의 토큰은 401 INVALID_TOKEN.
 @Tag(name = "후보", description = "여행지 후보 목록, 추가, 수정, 삭제")
 @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
 @RestController
 @RequestMapping("/trips/{tripId}/candidates")
 public class CandidateController {
 
-    private static final SuggesterResponse CLOUD = new SuggesterResponse(8L, "여행가는구름");
-    private static final SuggesterResponse SUNSET = new SuggesterResponse(7L, "노을구름");
+    private final CandidateService candidateService;
+
+    public CandidateController(CandidateService candidateService) {
+        this.candidateService = candidateService;
+    }
 
     @Operation(
             summary = "후보 목록",
@@ -42,22 +48,20 @@ public class CandidateController {
                     sort=ADDED(기본)는 추가한 순서, sort=REACTION은 반응 좋은 순서(좋아요 많은 순 → 별로 적은 순 → 추가한 순)다.
                     확정된 여행이면 일정에 들어간 후보만 주고, 숨긴 개수를 hiddenCandidateCount로 알려 준다.
                     7.2에서 아직 반응하지 않은 후보는 myReaction이 null인 것이다.
+                    [지금 배포본] 반응·일정 기능 전이라 likeCount·dislikeCount는 0, myReaction은 null, scheduledDays는 빈 배열이고,
+                    sort=REACTION도 추가한 순서로 준다. 확정 후 숨김도 아직 없다(hiddenCandidateCount 0). 응답 모양은 그대로다.
 
                     실패 code
                     - 404 TRIP_NOT_FOUND, 403 NOT_TRIP_MEMBER
                     """)
     @GetMapping
     public CandidateListResponse getCandidates(
+            @AuthenticationPrincipal Long memberId,
             @PathVariable Long tripId,
             @Parameter(description = "정렬. 안 보내면 ADDED") @RequestParam(defaultValue = "ADDED") CandidateSort sort) {
-        return new CandidateListResponse(List.of(
-                new CandidateResponse(11L, "안목해변 카페거리", "강원 강릉시 창해로", "일출 보고 커피 한 잔", CLOUD,
-                        List.of(1), 3, 0, ReactionType.LIKE),
-                new CandidateResponse(12L, "경포해변", "강원 강릉시 강문동", null, SUNSET,
-                        List.of(1), 1, 1, ReactionType.DISLIKE),
-                new CandidateResponse(13L, "강릉 중앙시장", "강원 강릉시 금성로", null, null,
-                        List.of(), 0, 2, null)
-        ), 0);
+        CandidateList list = candidateService.getCandidates(memberId, tripId, sort);
+        return new CandidateListResponse(list.candidates().stream().map(CandidateController::toResponse).toList(),
+                list.hiddenCandidateCount());
     }
 
     @Operation(
@@ -67,18 +71,20 @@ public class CandidateController {
                     같은 이름의 후보는 막지 않는다. 앱이 가진 후보 목록과 비교해서 "같은 이름의 후보가 이미 있어요"(9.1)를 먼저 띄우고,
                     사용자가 '추가하기'를 누르면 이 API를 부른다.
                     비교 규칙: 장소명만 본다(주소는 안 봄). 띄어쓰기, 영문 대소문자, 특수문자를 무시한다. 예: "강릉 중앙시장"과 "강릉중앙시장!"은 같다.
-                    글자 수: 장소명 30자, 주소 60자, 메모 100자.
+                    글자 수: 장소명 30자, 주소 60자, 메모 100자. 앞뒤 공백은 지운다. 주소·메모를 공백만 보내면 null로 저장한다.
 
                     실패 code
                     - 400 BAD_REQUEST: 장소명이 비었거나 글자 수 초과
                     - 409 TRIP_CONFIRMED: 확정된 여행
                     - 404 TRIP_NOT_FOUND, 403 NOT_TRIP_MEMBER
+                    - 401 INVALID_TOKEN: 토큰이 없거나 가짜, 또는 탈퇴한 회원의 토큰
                     """)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public CandidateResponse create(@PathVariable Long tripId, @Valid @RequestBody CandidateRequest request) {
-        return new CandidateResponse(14L, request.name(), request.address(), request.memo(), SUNSET,
-                List.of(), 0, 0, null);
+    public CandidateResponse create(@AuthenticationPrincipal Long memberId, @PathVariable Long tripId,
+                                    @Valid @RequestBody CandidateRequest request) {
+        return toResponse(candidateService.create(memberId, tripId, request.name(), request.address(),
+                request.memo()));
     }
 
     @Operation(
@@ -94,10 +100,10 @@ public class CandidateController {
                     - 404 TRIP_NOT_FOUND, 403 NOT_TRIP_MEMBER
                     """)
     @PutMapping("/{candidateId}")
-    public CandidateResponse update(
-            @PathVariable Long tripId, @PathVariable Long candidateId, @Valid @RequestBody CandidateRequest request) {
-        return new CandidateResponse(candidateId, request.name(), request.address(), request.memo(), CLOUD,
-                List.of(1), 3, 0, ReactionType.LIKE);
+    public CandidateResponse update(@AuthenticationPrincipal Long memberId, @PathVariable Long tripId,
+                                    @PathVariable Long candidateId, @Valid @RequestBody CandidateRequest request) {
+        return toResponse(candidateService.update(memberId, tripId, candidateId, request.name(), request.address(),
+                request.memo()));
     }
 
     @Operation(
@@ -114,6 +120,17 @@ public class CandidateController {
                     """)
     @DeleteMapping("/{candidateId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long tripId, @PathVariable Long candidateId) {
+    public void delete(@AuthenticationPrincipal Long memberId, @PathVariable Long tripId,
+                       @PathVariable Long candidateId) {
+        candidateService.delete(memberId, tripId, candidateId);
+    }
+
+    private static CandidateResponse toResponse(CandidateView candidate) {
+        SuggesterResponse suggester = candidate.suggesterId() == null
+                ? null
+                : new SuggesterResponse(candidate.suggesterId(), candidate.suggesterNickname());
+        return new CandidateResponse(candidate.candidateId(), candidate.name(), candidate.address(), candidate.memo(),
+                suggester, candidate.scheduledDays(), candidate.likeCount(), candidate.dislikeCount(),
+                candidate.myReaction());
     }
 }

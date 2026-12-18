@@ -180,7 +180,7 @@ public class TripService {
 
     // 회원 탈퇴 거래 안에서 부른다. 동행자였던 여행에서는 빠지고,
     // 계획자였던 여행은 가장 먼저 참여한 동행자에게 넘기거나, 동행자가 없으면 삭제한다(정책).
-    // TODO(반응·후보 덩어리): 내 반응 지우기, 내가 제안한 후보의 제안자 비우기
+    // 내가 추가한 후보의 추가한 사람 비우기는 WithdrawalService가 한다. TODO(반응 덩어리): 내 반응 지우기
     @Transactional
     public void leaveAllOnWithdrawal(Long memberId) {
         for (TripMember mine : tripMemberRepository.findWithTripByMemberId(memberId)) {
@@ -194,6 +194,25 @@ public class TripService {
             }
             tripMemberRepository.deleteMembership(mine.getId());
         }
+    }
+
+    // ---- 다른 기능(후보, 반응, 일정)이 쓰는 검사 ----
+
+    // 여행 안의 기능을 쓰기 전 공통 검사: 회원(401) → 여행(404) → 멤버(403). 내 멤버 줄을 준다(역할 확인용).
+    // 여행도 함께 읽어 두므로 getTrip()으로 상태(확정 여부)를 볼 수 있다.
+    @Transactional(readOnly = true)
+    public TripMember requireMembership(Long memberId, Long tripId) {
+        findActiveMember(memberId);
+        findTrip(tripId);
+        return findMembership(tripId, memberId);
+    }
+
+    // 위 검사 + 계획자만(403 NOT_TRIP_PLANNER)
+    @Transactional(readOnly = true)
+    public TripMember requirePlannerMembership(Long memberId, Long tripId) {
+        TripMember mine = requireMembership(memberId, tripId);
+        requirePlanner(mine);
+        return mine;
     }
 
     // ---- 공통 ----

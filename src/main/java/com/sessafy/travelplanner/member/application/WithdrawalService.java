@@ -9,6 +9,7 @@ import com.sessafy.travelplanner.member.domain.Member;
 import com.sessafy.travelplanner.member.domain.MemberRepository;
 import com.sessafy.travelplanner.member.domain.SocialAccount;
 import com.sessafy.travelplanner.member.domain.SocialAccountRepository;
+import com.sessafy.travelplanner.candidate.domain.CandidateRepository;
 import com.sessafy.travelplanner.trip.application.TripService;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -31,16 +32,18 @@ public class WithdrawalService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final SocialDisconnector socialDisconnector;
     private final TripService tripService;
+    private final CandidateRepository candidateRepository;
     private final Clock clock;
 
     public WithdrawalService(MemberRepository memberRepository, SocialAccountRepository socialAccountRepository,
                              RefreshTokenRepository refreshTokenRepository, SocialDisconnector socialDisconnector,
-                             TripService tripService, Clock clock) {
+                             TripService tripService, CandidateRepository candidateRepository, Clock clock) {
         this.memberRepository = memberRepository;
         this.socialAccountRepository = socialAccountRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.socialDisconnector = socialDisconnector;
         this.tripService = tripService;
+        this.candidateRepository = candidateRepository;
         this.clock = clock;
     }
 
@@ -54,6 +57,7 @@ public class WithdrawalService {
         member.withdraw(LocalDateTime.now(clock));
         refreshTokenRepository.deleteAllByMemberId(memberId);
         tripService.leaveAllOnWithdrawal(memberId);
+        candidateRepository.clearSuggester(memberId); // 내가 추가한 후보는 남기고 "탈퇴한 회원"으로 보이게
 
         socialAccountRepository.findByMemberId(memberId)
                 .map(account -> toTarget(memberId, account, naverAccessToken))
