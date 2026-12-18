@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-// 초대 미리보기와 참여는 진짜 DB 값이다. 미리보기의 후보 수(candidateCount)만 후보 기능 전까지 0이다.
+// 초대 미리보기와 참여는 진짜 DB 값이다.
 @Tag(name = "초대·참여", description = "초대 링크로 여행 미리보기, 참여")
 @RestController
 @RequestMapping("/invitations/{inviteCode}")
