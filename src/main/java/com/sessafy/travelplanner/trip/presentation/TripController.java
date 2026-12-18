@@ -142,7 +142,8 @@ public class TripController {
         tripService.leave(memberId, tripId);
     }
 
-    private static TripDetailResponse toResponse(TripDetail trip) {
+    // 초대 참여(InvitationController)도 같은 응답 모양이라 함께 쓴다.
+    public static TripDetailResponse toResponse(TripDetail trip) {
         return new TripDetailResponse(trip.tripId(), trip.title(),
                 new RegionResponse(trip.regionCode(), trip.regionName(), trip.regionFullName()),
                 trip.startDate(), trip.endDate(), trip.status(), trip.myRole(), trip.inviteCode(),
