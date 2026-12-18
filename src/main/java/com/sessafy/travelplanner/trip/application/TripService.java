@@ -23,6 +23,7 @@ import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -179,8 +180,8 @@ public class TripService {
     @Transactional
     public void leave(Long memberId, Long tripId) {
         findActiveMember(memberId);
-        findTrip(tripId);
-        TripMember mine = findMembership(tripId, memberId);
+        lockTripForMembers(tripId);
+        TripMember mine = findMembership(tripId, memberId); // 잠근 뒤에 읽는다(그사이 계획자가 됐을 수 있다)
         if (mine.isPlanner()) {
             throw new BusinessException(ErrorCode.PLANNER_CANNOT_LEAVE);
         }
@@ -193,19 +194,33 @@ public class TripService {
     // 회원 탈퇴 거래 안에서 부른다. 동행자였던 여행에서는 빠지고,
     // 계획자였던 여행은 가장 먼저 참여한 동행자에게 넘기거나, 동행자가 없으면 삭제한다(정책).
     // 내 반응 지우기와 내가 추가한 후보의 추가한 사람 비우기는 WithdrawalService가 한다.
+    // 여행마다 줄을 잠근 뒤 내 역할과 동행자를 읽는다. 예: 계획자 A와 동행자 B 둘만 있는 여행에서 둘이 동시에 탈퇴하면
+    // 잠금이 없을 때 A는 B에게 권한을 넘기고 B는 (넘겨받기 전 모습만 보고) 그냥 빠져서 "계획자 없는 여행"이 남을 수 있다.
+    // 잠그면 뒤에 온 쪽이 바뀐 역할을 보고 처리한다(B가 계획자가 됐고 동행자가 없으니 여행 삭제).
     @Transactional
     public void leaveAllOnWithdrawal(Long memberId) {
-        for (TripMember mine : tripMemberRepository.findWithTripByMemberId(memberId)) {
+        for (Long tripId : tripMemberRepository.findTripIdsByMemberId(memberId)) {
+            Optional<Trip> locked = tripRepository.findByIdForUpdate(tripId);
+            Optional<TripMember> found = locked.flatMap(trip -> tripMemberRepository.findByTripIdAndMemberId(tripId, memberId));
+            if (found.isEmpty()) {
+                continue; // 기다리는 동안 여행이 지워졌거나 이미 빠졌다
+            }
+            TripMember mine = found.get();
             if (mine.isPlanner()) {
-                List<TripMember> companions = tripMemberRepository.findCompanionsByJoinOrder(mine.getTrip().getId());
+                List<TripMember> companions = tripMemberRepository.findCompanionsByJoinOrder(tripId);
                 if (companions.isEmpty()) {
-                    removeTrip(mine.getTrip());
+                    removeTrip(locked.get());
                     continue;
                 }
                 companions.getFirst().promoteToPlanner();
             }
             tripMemberRepository.deleteMembership(mine.getId());
         }
+    }
+
+    private void lockTripForMembers(Long tripId) {
+        tripRepository.findByIdForUpdate(tripId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.TRIP_NOT_FOUND));
     }
 
     // ---- 다른 기능(후보, 반응, 일정)이 쓰는 검사 ----
