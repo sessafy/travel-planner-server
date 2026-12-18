@@ -12,6 +12,15 @@ public interface TripMemberRepository extends JpaRepository<TripMember, Long> {
 
     Optional<TripMember> findByTripIdAndMemberId(Long tripId, Long memberId);
 
+    boolean existsByTripIdAndMemberId(Long tripId, Long memberId);
+
+    long countByTripId(Long tripId);
+
+    // 초대 미리보기에 보여 줄 계획자(닉네임, 아이콘)
+    @Query("select tm from TripMember tm join fetch tm.member where tm.trip.id = :tripId "
+            + "and tm.role = com.sessafy.travelplanner.trip.domain.TripRole.PLANNER")
+    Optional<TripMember> findPlanner(@Param("tripId") Long tripId);
+
     // 홈 "내 여행": 내가 들어간 여행을 지역·시·도까지 한 번에 읽는다(여행마다 따로 읽지 않게).
     @Query("select tm from TripMember tm join fetch tm.trip t join fetch t.region r join fetch r.group "
             + "where tm.member.id = :memberId")
