@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-// 반응은 진짜 DB 값이다. 일정에 들어간 DAY(scheduledDays)와 확정 후 "일정에 들어간 후보만 세기"는 일정 기능에서 채운다.
+// 반응은 진짜 DB 값이다.
 // 모든 API에서 탈퇴했거나 없는 회원의 토큰은 401 INVALID_TOKEN.
 @Tag(name = "반응", description = "좋아요/별로 남기기, 바꾸기, 취소, 반응 현황")
 @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
@@ -81,7 +81,7 @@ public class ReactionController {
                     반응 현황 탭(4.1~4.3)에서 쓴다.
                     계획자와 동행자 모두 같은 값을 받는다. 멤버별 응답 진행과 후보별 반응을 모두 준다.
                     '다시 보내기' 버튼은 계획자에게만 보여 준다. 여행 상세의 myRole이 PLANNER인지로 가린다.
-                    확정된 여행이면 일정에 들어간 후보만 놓고 센다. [지금 배포본] 일정 기능 전이라 모든 후보를 세고 scheduledDays는 빈 배열이다.
+                    확정된 여행이면 일정에 들어간 후보만 놓고 센다.
                     응답 완료(responded): 후보가 1개 이상이고 그 후보 모두에 반응한 멤버. 후보가 하나도 없으면 아무도 응답 완료가 아니다.
                     members는 여행 상세와 같은 순서(계획자 맨 앞, 나머지는 참여한 순서), candidates는 추가한 순서다.
 

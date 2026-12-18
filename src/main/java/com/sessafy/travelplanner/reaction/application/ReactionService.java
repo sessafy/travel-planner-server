@@ -8,9 +8,9 @@ import com.sessafy.travelplanner.reaction.application.ReactionStatus.CandidateRe
 import com.sessafy.travelplanner.reaction.application.ReactionStatus.MemberProgress;
 import com.sessafy.travelplanner.reaction.domain.ReactionRepository;
 import com.sessafy.travelplanner.reaction.domain.ReactionType;
+import com.sessafy.travelplanner.schedule.application.ScheduledDays;
 import com.sessafy.travelplanner.trip.application.TripDetail;
 import com.sessafy.travelplanner.trip.application.TripService;
-import com.sessafy.travelplanner.trip.domain.TripMember;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -54,11 +54,13 @@ public class ReactionService {
 
     // 멤버 순서는 여행 상세와 같다(계획자 맨 앞, 나머지는 참여한 순서). 후보는 추가한 순서.
     // 응답 완료: 후보가 1개 이상이고 그 후보 모두에 반응한 멤버. 후보가 없으면 아무도 응답 완료가 아니다.
-    // TODO(일정 덩어리): 확정된 여행이면 일정에 들어간 후보만 놓고 센다. scheduledDays를 채운다.
+    // 확정된 여행이면 일정에 들어간 후보만 놓고 센다(정책). 응답률도 그 후보 기준이다.
     @Transactional(readOnly = true)
     public ReactionStatus getStatus(Long memberId, Long tripId) {
         TripDetail trip = tripService.getTrip(memberId, tripId);
-        List<Candidate> candidates = candidateRepository.findAllByTripIdInAddedOrder(tripId);
+        ScheduledDays scheduled = candidateService.scheduledDays(tripId);
+        List<Candidate> candidates = CandidateService.visible(tripService.requireMembership(memberId, tripId).getTrip(),
+                candidateRepository.findAllByTripIdInAddedOrder(tripId), scheduled);
         List<Long> candidateIds = candidates.stream().map(Candidate::getId).toList();
         ReactionTally tally = ReactionTally.of(reactionRepository.findRowsByTripId(tripId));
 
@@ -74,7 +76,8 @@ public class ReactionService {
                 .map(candidate -> {
                     int likes = tally.likes(candidate.getId());
                     int dislikes = tally.dislikes(candidate.getId());
-                    return new CandidateReactions(candidate.getId(), candidate.getName(), List.of(), likes, dislikes,
+                    return new CandidateReactions(candidate.getId(), candidate.getName(),
+                            scheduled.daysOf(candidate.getId()), likes, dislikes,
                             ReactionTally.groupOf(likes, dislikes), tally.reactionsOf(candidate.getId()));
                 })
                 .toList();
@@ -82,10 +85,10 @@ public class ReactionService {
         return new ReactionStatus(members.size(), responded, members, candidateReactions);
     }
 
-    // 회원(401) → 여행(404) → 멤버(403) → 확정(409) → 이 여행의 후보(404)
+    // 회원(401) → 여행(404) → 멤버(403) → 확정(409, 같이 읽기 잠금) → 이 여행의 후보(404)
     private void requireReactable(Long memberId, Long tripId, Long candidateId) {
-        TripMember mine = tripService.requireMembership(memberId, tripId);
-        CandidateService.requireNotConfirmed(mine.getTrip());
+        tripService.requireMembership(memberId, tripId);
+        tripService.lockForEdit(tripId);
         candidateService.requireInTrip(candidateId, tripId);
     }
 }

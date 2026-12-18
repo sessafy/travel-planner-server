@@ -6,6 +6,7 @@ import com.sessafy.travelplanner.member.domain.Member;
 import com.sessafy.travelplanner.member.domain.MemberRepository;
 import com.sessafy.travelplanner.reaction.domain.ReactionRepository;
 import com.sessafy.travelplanner.region.domain.Region;
+import com.sessafy.travelplanner.schedule.domain.ScheduleItemRepository;
 import com.sessafy.travelplanner.region.domain.RegionRepository;
 import com.sessafy.travelplanner.trip.domain.DeletedTripCode;
 import com.sessafy.travelplanner.trip.domain.DeletedTripCodeRepository;
@@ -14,6 +15,8 @@ import com.sessafy.travelplanner.trip.domain.TripMember;
 import com.sessafy.travelplanner.trip.domain.TripMemberRepository;
 import com.sessafy.travelplanner.trip.domain.TripRepository;
 import com.sessafy.travelplanner.trip.domain.TripRole;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -37,19 +40,24 @@ public class TripService {
     private final DeletedTripCodeRepository deletedTripCodeRepository;
     private final RegionRepository regionRepository;
     private final ReactionRepository reactionRepository;
+    private final ScheduleItemRepository scheduleItemRepository;
+    private final EntityManager entityManager;
     private final MemberRepository memberRepository;
     private final InviteCodeGenerator inviteCodeGenerator;
     private final Clock clock;
 
     public TripService(TripRepository tripRepository, TripMemberRepository tripMemberRepository,
                        DeletedTripCodeRepository deletedTripCodeRepository, RegionRepository regionRepository,
-                       ReactionRepository reactionRepository, MemberRepository memberRepository,
-                       InviteCodeGenerator inviteCodeGenerator, Clock clock) {
+                       ReactionRepository reactionRepository, ScheduleItemRepository scheduleItemRepository,
+                       MemberRepository memberRepository, InviteCodeGenerator inviteCodeGenerator,
+                       EntityManager entityManager, Clock clock) {
         this.tripRepository = tripRepository;
         this.tripMemberRepository = tripMemberRepository;
         this.deletedTripCodeRepository = deletedTripCodeRepository;
         this.regionRepository = regionRepository;
         this.reactionRepository = reactionRepository;
+        this.scheduleItemRepository = scheduleItemRepository;
+        this.entityManager = entityManager;
         this.memberRepository = memberRepository;
         this.inviteCodeGenerator = inviteCodeGenerator;
         this.clock = clock;
@@ -134,19 +142,18 @@ public class TripService {
 
     // 계획자만, 확정 전에만. 이름과 날짜만 바꾼다(지역은 못 바꾼다).
     // 이미 출발한 여행도 시작일을 그대로 두면 이름·종료일을 고칠 수 있다.
-    // TODO(일정 덩어리): 기간을 줄이면 범위 밖 DAY의 일정을 지운다. 일정 표가 생길 때 여기에 더한다.
+    // 기간을 줄이면 범위 밖 DAY의 일정을 지운다(예: 3일 → 2일이면 DAY 3 일정 삭제). 후보는 남는다.
     @Transactional
     public TripDetail update(Long memberId, Long tripId, String title, LocalDate startDate, LocalDate endDate) {
         findActiveMember(memberId);
         Trip trip = findTrip(tripId);
         requirePlanner(findMembership(tripId, memberId));
-        if (trip.isConfirmed()) {
-            throw new BusinessException(ErrorCode.TRIP_CONFIRMED);
-        }
+        lockForEdit(trip, LockModeType.PESSIMISTIC_WRITE);
         TripPeriod period = TripPeriod.validateChange(startDate, endDate, today(), trip.getStartDate());
         trip.changeTitleAndPeriod(titleOrAuto(title, period, trip.getRegion()), startDate, endDate,
                 LocalDateTime.now(clock));
-        return toDetail(trip, TripRole.PLANNER, tripMemberRepository.findWithMemberByTripId(tripId));
+        scheduleItemRepository.deleteAfterDay(tripId, (int) period.days());
+        return getTrip(memberId, tripId);
     }
 
     // ---- 삭제 ----
@@ -218,6 +225,42 @@ public class TripService {
         TripMember mine = requireMembership(memberId, tripId);
         requirePlanner(mine);
         return mine;
+    }
+
+    // ---- 확정과 편집이 엇갈리지 않게 하는 잠금 ----
+    // 확정(일정 확정 API)은 여행 줄을 "혼자 쓰기"로 잠근다. 후보 추가, 반응 같은 편집은 "같이 읽기"로 잠근다.
+    // 그래서 지영이가 좋아요를 누르는 순간 계획자가 확정을 누르면, 둘 중 먼저 온 쪽이 끝날 때까지 다른 쪽이 기다린다.
+    // 기다린 뒤에는 DB의 최신 상태를 다시 읽어서 확정 여부를 본다. 확정된 뒤에 편집이 끼어들 수 없다.
+
+    // 편집 전에 부른다: 같이 읽기 잠금 + 확정이면 409 TRIP_CONFIRMED
+    @Transactional
+    public Trip lockForEdit(Long tripId) {
+        Trip trip = findTrip(tripId);
+        lockForEdit(trip, LockModeType.PESSIMISTIC_READ);
+        return trip;
+    }
+
+    // 일정 편집처럼 같은 여행의 순서를 바꾸는 일: 혼자 쓰기 잠금 + 확정이면 409
+    @Transactional
+    public Trip lockForScheduleEdit(Long tripId) {
+        Trip trip = findTrip(tripId);
+        lockForEdit(trip, LockModeType.PESSIMISTIC_WRITE);
+        return trip;
+    }
+
+    // 확정·확정 취소: 혼자 쓰기 잠금만 하고 상태 검사는 부르는 쪽이 한다.
+    @Transactional
+    public Trip lockExclusive(Long tripId) {
+        Trip trip = findTrip(tripId);
+        entityManager.refresh(trip, LockModeType.PESSIMISTIC_WRITE);
+        return trip;
+    }
+
+    private void lockForEdit(Trip trip, LockModeType mode) {
+        entityManager.refresh(trip, mode); // 잠그면서 최신 상태를 다시 읽는다
+        if (trip.isConfirmed()) {
+            throw new BusinessException(ErrorCode.TRIP_CONFIRMED);
+        }
     }
 
     // ---- 공통 ----

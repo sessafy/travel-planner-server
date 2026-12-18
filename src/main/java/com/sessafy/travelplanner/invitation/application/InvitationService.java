@@ -1,5 +1,6 @@
 package com.sessafy.travelplanner.invitation.application;
 
+import com.sessafy.travelplanner.candidate.application.CandidateService;
 import com.sessafy.travelplanner.candidate.domain.CandidateRepository;
 import com.sessafy.travelplanner.common.exception.BusinessException;
 import com.sessafy.travelplanner.common.exception.ErrorCode;
@@ -30,20 +31,24 @@ public class InvitationService {
     private final MemberRepository memberRepository;
     private final TripService tripService;
     private final CandidateRepository candidateRepository;
+    private final CandidateService candidateService;
     private final Clock clock;
 
     public InvitationService(TripRepository tripRepository, TripMemberRepository tripMemberRepository,
                              DeletedTripCodeRepository deletedTripCodeRepository, MemberRepository memberRepository,
-                             TripService tripService, CandidateRepository candidateRepository, Clock clock) {
+                             TripService tripService, CandidateRepository candidateRepository,
+                             CandidateService candidateService, Clock clock) {
         this.tripRepository = tripRepository;
         this.tripMemberRepository = tripMemberRepository;
         this.deletedTripCodeRepository = deletedTripCodeRepository;
         this.memberRepository = memberRepository;
         this.tripService = tripService;
         this.candidateRepository = candidateRepository;
+        this.candidateService = candidateService;
         this.clock = clock;
     }
 
+    // 후보 수(candidateCount)는 참여한 뒤 보게 될 후보 수다. 확정된 여행이면 일정에 들어간 후보만 센다.
     @Transactional(readOnly = true)
     public InvitationPreview preview(String rawCode) {
         String code = normalize(rawCode);
@@ -55,7 +60,8 @@ public class InvitationService {
                 planner.getMember().getNickname(), planner.getMember().getProfileIcon(),
                 region.getCode(), region.getName(), region.fullName(), trip.getStartDate(), trip.getEndDate(),
                 (int) tripMemberRepository.countByTripId(trip.getId()), Trip.MAX_MEMBER_COUNT,
-                (int) candidateRepository.countByTripId(trip.getId()));
+                CandidateService.visible(trip, candidateRepository.findAllByTripIdInAddedOrder(trip.getId()),
+                        candidateService.scheduledDays(trip.getId())).size());
     }
 
     // 최대 4명(계획자 포함). 확정된 여행도 자리가 있으면 참여할 수 있다.

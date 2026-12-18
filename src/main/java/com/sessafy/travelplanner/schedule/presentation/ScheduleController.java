@@ -1,26 +1,22 @@
 package com.sessafy.travelplanner.schedule.presentation;
 
 import com.sessafy.travelplanner.config.OpenApiConfig;
-import com.sessafy.travelplanner.member.presentation.dto.ProfileResponse;
-import com.sessafy.travelplanner.region.presentation.dto.RegionResponse;
+import com.sessafy.travelplanner.schedule.application.ScheduleService;
+import com.sessafy.travelplanner.schedule.application.ScheduleView;
 import com.sessafy.travelplanner.schedule.presentation.dto.ScheduleDayResponse;
 import com.sessafy.travelplanner.schedule.presentation.dto.ScheduleItemResponse;
 import com.sessafy.travelplanner.schedule.presentation.dto.ScheduleItemsAddRequest;
 import com.sessafy.travelplanner.schedule.presentation.dto.ScheduleOrderRequest;
 import com.sessafy.travelplanner.schedule.presentation.dto.ScheduleResponse;
-import com.sessafy.travelplanner.trip.domain.TripRole;
-import com.sessafy.travelplanner.trip.domain.TripStatus;
+import com.sessafy.travelplanner.trip.presentation.TripController;
 import com.sessafy.travelplanner.trip.presentation.dto.TripDetailResponse;
-import com.sessafy.travelplanner.trip.presentation.dto.TripMemberResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,7 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-// 지금은 iOS와의 API 약속을 보여 주기 위한 가짜 응답이다. 실제 구현은 다음 단계에서 채운다.
+// 일정과 확정은 진짜 DB 값이다. 모든 API에서 탈퇴했거나 없는 회원의 토큰은 401 INVALID_TOKEN.
 @Tag(name = "일정·확정", description = "DAY별 일정 보기, 장소 넣기·빼기, 순서 바꾸기, 확정, 확정 취소")
 @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
 @RestController
@@ -39,7 +35,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class ScheduleController {
 
     private static final String DAY_DESCRIPTION = "DAY 번호. 1부터 여행 일수까지";
-    private static final LocalDate START = LocalDate.of(2026, 12, 27);
+
+    private final ScheduleService scheduleService;
+
+    public ScheduleController(ScheduleService scheduleService) {
+        this.scheduleService = scheduleService;
+    }
 
     @Operation(
             summary = "일정 보기",
@@ -51,8 +52,10 @@ public class ScheduleController {
                     - 404 TRIP_NOT_FOUND, 403 NOT_TRIP_MEMBER
                     """)
     @GetMapping("/schedule")
-    public ScheduleResponse getSchedule(@PathVariable Long tripId) {
-        return fakeSchedule();
+    public ScheduleResponse getSchedule(@AuthenticationPrincipal Long memberId, @PathVariable Long tripId) {
+        return new ScheduleResponse(scheduleService.getSchedule(memberId, tripId).days().stream()
+                .map(ScheduleController::toResponse)
+                .toList());
     }
 
     @Operation(
@@ -72,15 +75,11 @@ public class ScheduleController {
                     """)
     @PostMapping("/schedule/days/{day}/items")
     public ScheduleDayResponse addItems(
+            @AuthenticationPrincipal Long memberId,
             @PathVariable Long tripId,
             @Parameter(description = DAY_DESCRIPTION, example = "1") @PathVariable int day,
             @Valid @RequestBody ScheduleItemsAddRequest request) {
-        List<ScheduleItemResponse> items = new ArrayList<>(day1Items());
-        long nextId = 30L;
-        for (Long candidateId : request.candidateIds()) {
-            items.add(new ScheduleItemResponse(nextId++, candidateId, "새로 넣은 장소", null));
-        }
-        return new ScheduleDayResponse(day, START.plusDays(day - 1L), items);
+        return toResponse(scheduleService.addItems(memberId, tripId, day, request.candidateIds()));
     }
 
     @Operation(
@@ -99,19 +98,18 @@ public class ScheduleController {
                     """)
     @PutMapping("/schedule/days/{day}/order")
     public ScheduleDayResponse reorder(
+            @AuthenticationPrincipal Long memberId,
             @PathVariable Long tripId,
             @Parameter(description = DAY_DESCRIPTION, example = "1") @PathVariable int day,
             @Valid @RequestBody ScheduleOrderRequest request) {
-        List<ScheduleItemResponse> items = request.scheduleItemIds().stream()
-                .map(id -> new ScheduleItemResponse(id, 11L, "안목해변 카페거리", "강원 강릉시 창해로"))
-                .toList();
-        return new ScheduleDayResponse(day, START.plusDays(day - 1L), items);
+        return toResponse(scheduleService.reorder(memberId, tripId, day, request.scheduleItemIds()));
     }
 
     @Operation(
             summary = "일정에서 장소 빼기",
             description = """
                     계획자만 할 수 있다. 일정에서만 빠지고 후보는 남는다. 뒤의 순서가 당겨진다.
+                    응답 본문이 없다. 앱은 일정을 다시 받아 오거나 화면에서 직접 지운다.
 
                     실패 code
                     - 403 NOT_TRIP_PLANNER: 계획자가 아님
@@ -121,7 +119,9 @@ public class ScheduleController {
                     """)
     @DeleteMapping("/schedule/items/{scheduleItemId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void removeItem(@PathVariable Long tripId, @PathVariable Long scheduleItemId) {
+    public void removeItem(@AuthenticationPrincipal Long memberId, @PathVariable Long tripId,
+                           @PathVariable Long scheduleItemId) {
+        scheduleService.removeItem(memberId, tripId, scheduleItemId);
     }
 
     @Operation(
@@ -133,15 +133,16 @@ public class ScheduleController {
                     앱은 멤버 수와 일정으로 '1명일 때 확정 불가'(30), 빈 일정 안내를 먼저 보여 줄 수 있다. 서버도 다시 검사한다.
 
                     실패 code
-                    - 409 SCHEDULE_EMPTY: 모든 날 일정이 비어 있음
-                    - 409 NOT_ENOUGH_MEMBERS: 멤버가 1명
                     - 409 TRIP_CONFIRMED: 이미 확정됨
+                    - 409 NOT_ENOUGH_MEMBERS: 멤버가 1명
+                    - 409 SCHEDULE_EMPTY: 모든 날 일정이 비어 있음
+                    (여러 개에 해당하면 위에서부터 먼저 걸리는 것 하나만 준다)
                     - 403 NOT_TRIP_PLANNER: 계획자가 아님
                     - 404 TRIP_NOT_FOUND, 403 NOT_TRIP_MEMBER
                     """)
     @PostMapping("/confirmation")
-    public TripDetailResponse confirm(@PathVariable Long tripId) {
-        return fakeTrip(tripId, TripStatus.CONFIRMED);
+    public TripDetailResponse confirm(@AuthenticationPrincipal Long memberId, @PathVariable Long tripId) {
+        return TripController.toResponse(scheduleService.confirm(memberId, tripId));
     }
 
     @Operation(
@@ -156,30 +157,14 @@ public class ScheduleController {
                     - 404 TRIP_NOT_FOUND, 403 NOT_TRIP_MEMBER
                     """)
     @DeleteMapping("/confirmation")
-    public TripDetailResponse cancelConfirmation(@PathVariable Long tripId) {
-        return fakeTrip(tripId, TripStatus.COLLECTING);
+    public TripDetailResponse cancelConfirmation(@AuthenticationPrincipal Long memberId, @PathVariable Long tripId) {
+        return TripController.toResponse(scheduleService.cancelConfirmation(memberId, tripId));
     }
 
-    private ScheduleResponse fakeSchedule() {
-        return new ScheduleResponse(List.of(
-                new ScheduleDayResponse(1, START, day1Items()),
-                new ScheduleDayResponse(2, START.plusDays(1), List.of(
-                        new ScheduleItemResponse(24L, 13L, "강릉 중앙시장", "강원 강릉시 금성로"))),
-                new ScheduleDayResponse(3, START.plusDays(2), List.of())));
-    }
-
-    private static List<ScheduleItemResponse> day1Items() {
-        return List.of(
-                new ScheduleItemResponse(21L, 11L, "안목해변 카페거리", "강원 강릉시 창해로"),
-                new ScheduleItemResponse(22L, 13L, "강릉 중앙시장", "강원 강릉시 금성로"),
-                new ScheduleItemResponse(23L, 12L, "경포해변", "강원 강릉시 강문동"));
-    }
-
-    private TripDetailResponse fakeTrip(Long tripId, TripStatus status) {
-        List<TripMemberResponse> members = List.of(
-                new TripMemberResponse(7L, "노을구름", new ProfileResponse("color_peach"), TripRole.PLANNER),
-                new TripMemberResponse(8L, "여행가는구름", new ProfileResponse("char_momo"), TripRole.COMPANION));
-        return new TripDetailResponse(tripId, "강릉 바다 보러 가자", new RegionResponse("51150", "강릉", "강원 강릉"),
-                START, START.plusDays(2), status, TripRole.PLANNER, "XF2KQ7", 4, members);
+    private static ScheduleDayResponse toResponse(ScheduleView.Day day) {
+        return new ScheduleDayResponse(day.day(), day.date(), day.items().stream()
+                .map(item -> new ScheduleItemResponse(item.scheduleItemId(), item.candidateId(), item.name(),
+                        item.address()))
+                .toList());
     }
 }
