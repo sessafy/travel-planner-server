@@ -84,7 +84,7 @@ public class SignupService {
         // 4. 한 번에 저장.
         LocalDateTime now = LocalDateTime.now(clock);
         Member member = memberRepository.save(
-                Member.join(newUniqueNickname(), profileIconPicker.pickSolidColor(), now));
+                Member.join(newUniqueNickname(nicknameGenerator, memberRepository), profileIconPicker.pickSolidColor(), now));
         SocialAccount socialAccount = SocialAccount.connect(member, candidate.provider(), candidate.providerUserId(), now);
         if (candidate.appleRefreshToken() != null) {
             // Apple 열쇠는 원래 값이 아니라 잠근 값만 DB에 넣는다. DB만 털려서는 열 수 없다.
@@ -136,7 +136,8 @@ public class SignupService {
         return agreedById;
     }
 
-    private String newUniqueNickname() {
+    // 심사용 회원을 만들 때(ReviewLoginService)도 같은 규칙을 쓴다.
+    public static String newUniqueNickname(NicknameGenerator nicknameGenerator, MemberRepository memberRepository) {
         for (int attempt = 0; attempt < MAX_NICKNAME_ATTEMPTS; attempt++) {
             String nickname = nicknameGenerator.generate();
             if (!memberRepository.existsByNickname(nickname)) {

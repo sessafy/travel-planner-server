@@ -54,3 +54,9 @@ apple:
   key-id: ${APPLE_KEY_ID}
   private-key: ${APPLE_PRIVATE_KEY}
   token-encryption-key: ${APPLE_TOKEN_ENCRYPTION_KEY}
+
+# App Store 심사용 로그인. build에 심사 중인 빌드 번호를 적으면 열리고, 0이면 닫힌다.
+review:
+  build: ${REVIEW_BUILD:0}
+  login-id: ${REVIEW_LOGIN_ID:}
+  login-password: ${REVIEW_LOGIN_PASSWORD:}

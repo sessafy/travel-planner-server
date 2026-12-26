@@ -61,6 +61,11 @@ services:
       APPLE_PRIVATE_KEY: ${APPLE_PRIVATE_KEY}
       # Apple refresh token을 DB에 잠가 둘 열쇠. 한 번 정하면 절대 바꾸지 않는다(바꾸면 그 전에 잠근 값을 못 연다).
       APPLE_TOKEN_ENCRYPTION_KEY: ${APPLE_TOKEN_ENCRYPTION_KEY}
+      # App Store 심사용 로그인. REVIEW_BUILD가 없거나 0이면 닫혀 있다.
+      # 값을 바꾼 뒤에는 restart가 아니라 `docker compose up -d app`을 해야 새 값이 들어간다.
+      REVIEW_BUILD: ${REVIEW_BUILD:-0}
+      REVIEW_LOGIN_ID: ${REVIEW_LOGIN_ID:-}
+      REVIEW_LOGIN_PASSWORD: ${REVIEW_LOGIN_PASSWORD:-}
       # 메모리 1.8GB 서버라 Java가 쓸 메모리 상한을 정해 둔다.
       JAVA_TOOL_OPTIONS: "-Xmx512m"
       # Caddy가 붙여 주는 X-Forwarded-Proto 등을 믿고, 원래 요청이 https였다고 알아듣게 한다.
