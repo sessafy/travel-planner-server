@@ -61,6 +61,8 @@ services:
       APPLE_PRIVATE_KEY: ${APPLE_PRIVATE_KEY}
       # Apple refresh token을 DB에 잠가 둘 열쇠. 한 번 정하면 절대 바꾸지 않는다(바꾸면 그 전에 잠근 값을 못 연다).
       APPLE_TOKEN_ENCRYPTION_KEY: ${APPLE_TOKEN_ENCRYPTION_KEY}
+      # 앱 강제 업데이트 기준 빌드. .env에 없으면 1(아무도 막지 않음)
+      APP_MINIMUM_BUILD: ${APP_MINIMUM_BUILD:-1}
       # App Store 심사용 로그인. REVIEW_BUILD가 없거나 0이면 닫혀 있다.
       # 값을 바꾼 뒤에는 restart가 아니라 `docker compose up -d app`을 해야 새 값이 들어간다.
       REVIEW_BUILD: ${REVIEW_BUILD:-0}
