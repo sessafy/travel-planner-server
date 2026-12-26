@@ -19,6 +19,7 @@ public enum ErrorCode {
     WITHDRAWN_MEMBER(HttpStatus.FORBIDDEN, "탈퇴 처리된 계정이에요. 복구는 고객센터로 문의해주세요."),
     INVALID_SIGNUP_TOKEN(HttpStatus.UNAUTHORIZED, "가입 시간이 지났습니다. 다시 로그인해 주세요."),
     ALREADY_SIGNED_UP(HttpStatus.CONFLICT, "이미 가입된 계정입니다. 다시 로그인해 주세요."),
+    REVIEW_LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 올바르지 않습니다."),
 
     // 약관
     TERMS_NOT_AGREED(HttpStatus.FORBIDDEN, "약관 동의가 필요합니다."),

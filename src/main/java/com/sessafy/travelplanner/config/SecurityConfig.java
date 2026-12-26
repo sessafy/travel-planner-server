@@ -55,8 +55,9 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         // 출입증 없이 쓰는 주소 (API 약속에서 자물쇠가 없는 것)
-                        .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/signup", "/auth/refresh").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/terms", "/regions", "/invitations/*").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/signup", "/auth/refresh",
+                                "/auth/review-login").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/terms", "/regions", "/invitations/*", "/app/config").permitAll()
                         .requestMatchers("/error").permitAll()
                         // 나머지는 전부 출입증이 있어야 한다. 아직 가짜 응답인 API도 같다(2026-12-13 결정).
                         .anyRequest().authenticated())
