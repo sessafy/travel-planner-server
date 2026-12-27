@@ -19,6 +19,7 @@ import com.sessafy.travelplanner.terms.domain.TermsRepository;
 import com.sessafy.travelplanner.trip.application.TripService;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -29,6 +30,9 @@ import org.springframework.transaction.annotation.Transactional;
 // 심사용 회원 한 명의 토큰만 준다. 로그인한 뒤에는 일반 회원과 똑같다(특별한 권한 없음).
 @Service
 public class ReviewLoginService {
+
+    // 동행자 3명의 아이콘. 화면에서 서로 구분되도록 정해 둔다.
+    private static final List<String> COMPANION_ICONS = List.of("char_momo", "char_bobo", "char_titi");
 
     private final ReviewGate reviewGate;
     private final ReviewAccountRepository reviewAccountRepository;
@@ -75,22 +79,22 @@ public class ReviewLoginService {
 
     private Long prepareReviewer() {
         ReviewAccount account = lockAccount();
-        if (!isActive(account.getCompanionId())) {
-            account.changeCompanion(joinMember());
-        } else if (!isActive(account.getReviewerId())) {
+        if (!isActive(account.getReviewerId())) {
             // 심사자가 탈퇴하면 예시 여행의 계획자는 동행자에게 넘어간다. 아무도 못 보는 여행이 쌓이지 않게 정리한다.
-            tripService.leaveAllOnWithdrawal(account.getCompanionId());
+            // 동행자 3명이 모두 빠지면 마지막 사람이 빠질 때 여행이 삭제된다.
+            account.companionIds().stream().filter(this::isActive).forEach(tripService::leaveAllOnWithdrawal);
             account = lockAccount(); // 위 정리가 JPA가 기억하던 객체를 비워서 다시 읽는다
         }
+        List<Long> companionIds = fillCompanions(account.companionIds());
+        account.changeCompanions(companionIds);
         // 일반 회원은 탈퇴하면 30일 동안 다시 가입할 수 없지만, 심사자가 탈퇴를 눌러 본 뒤에도 심사는 이어져야 한다.
         if (!isActive(account.getReviewerId())) {
-            account.changeReviewer(joinMember());
+            account.changeReviewer(joinMember(profileIconPicker.pickSolidColor()));
         }
         Long reviewerId = account.getReviewerId();
-        Long companionId = account.getCompanionId();
         agreeToCurrentTerms(reviewerId);
         if (reviewSampleTrip.isNeeded(reviewerId)) {
-            reviewSampleTrip.create(reviewerId, companionId);
+            reviewSampleTrip.create(reviewerId, companionIds);
         }
         return reviewerId;
     }
@@ -106,10 +110,20 @@ public class ReviewLoginService {
                 .isPresent();
     }
 
-    private Long joinMember() {
+    // 빈 자리에만 새 회원을 채운다. 이미 있는 동행자는 그대로 쓴다.
+    private List<Long> fillCompanions(List<Long> current) {
+        List<Long> filled = new ArrayList<>();
+        for (int i = 0; i < ReviewSampleTrip.COMPANION_COUNT; i++) {
+            Long companionId = current.get(i);
+            filled.add(isActive(companionId) ? companionId : joinMember(COMPANION_ICONS.get(i)));
+        }
+        return filled;
+    }
+
+    private Long joinMember(String profileIcon) {
         String nickname = SignupService.newUniqueNickname(nicknameGenerator, memberRepository);
         return memberRepository.save(
-                Member.join(nickname, profileIconPicker.pickSolidColor(), LocalDateTime.now(clock))).getId();
+                Member.join(nickname, profileIcon, LocalDateTime.now(clock))).getId();
     }
 
     // 우리가 만든 계정이라 약관 동의를 미리 남긴다. 그래야 심사자가 다시 동의 화면에 막히지 않는다.
