@@ -13,9 +13,6 @@ import org.springframework.stereotype.Component;
 @EnableConfigurationProperties(ReviewProperties.class)
 public class ReviewGate {
 
-    // 이 주소는 인터넷에 열려 있어서 짧은 비밀번호는 찍어서 맞힐 수 있다.
-    static final int MIN_PASSWORD_LENGTH = 16;
-
     private final ReviewProperties properties;
     private final boolean open;
 
@@ -24,8 +21,7 @@ public class ReviewGate {
         this.open = properties.build() > 0 && hasUsableCredentials(properties);
         if (properties.build() > 0 && !open) {
             // 서버를 멈추지는 않는다. 심사 설정 실수로 실제 사용자까지 앱을 못 쓰면 안 된다.
-            log.error("심사용 로그인을 열지 못했습니다. REVIEW_LOGIN_ID가 비었거나 REVIEW_LOGIN_PASSWORD가 {}자보다 짧습니다",
-                    MIN_PASSWORD_LENGTH);
+            log.error("심사용 로그인을 열지 못했습니다. REVIEW_LOGIN_ID가 비었거나 REVIEW_LOGIN_PASSWORD가 비었습니다");
         }
     }
 
@@ -45,10 +41,11 @@ public class ReviewGate {
         return open && sameId && samePassword;
     }
 
+    // 비밀번호 길이는 검사하지 않는다(2026-12-27, 심사자가 입력하기 쉽게). 이 주소는 인터넷에 열려 있어서
+    // 쉬운 비밀번호는 찍어서 맞힐 수 있다. 심사가 끝나면 REVIEW_BUILD를 0으로 돌려 꼭 닫는다.
     private static boolean hasUsableCredentials(ReviewProperties properties) {
         return properties.loginId() != null && !properties.loginId().isBlank()
-                && properties.loginPassword() != null
-                && properties.loginPassword().strip().length() >= MIN_PASSWORD_LENGTH;
+                && properties.loginPassword() != null && !properties.loginPassword().isBlank();
     }
 
     private static boolean same(String expected, String actual) {

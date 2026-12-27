@@ -38,14 +38,23 @@ class ReviewGateTest {
     }
 
     @Test
-    void 아이디가_비었거나_비밀번호가_짧으면_열리지_않는다() {
+    void 아이디나_비밀번호가_비었으면_열리지_않는다() {
         ReviewGate blank = new ReviewGate(new ReviewProperties(12, "", ""));
-        ReviewGate shortPassword = new ReviewGate(new ReviewProperties(12, "reviewer", "1234"));
+        ReviewGate blankPassword = new ReviewGate(new ReviewProperties(12, "reviewer", " "));
 
         assertThat(blank.isOpen()).isFalse();
         assertThat(blank.accepts("", "")).isFalse();
-        assertThat(shortPassword.isOpen()).isFalse();
-        assertThat(shortPassword.accepts("reviewer", "1234")).isFalse();
+        assertThat(blankPassword.isOpen()).isFalse();
+        assertThat(blankPassword.accepts("reviewer", " ")).isFalse();
+    }
+
+    @Test
+    void 짧은_비밀번호도_쓸_수_있다() {
+        ReviewGate gate = new ReviewGate(new ReviewProperties(12, "reviewer", "wedy12"));
+
+        assertThat(gate.isOpen()).isTrue();
+        assertThat(gate.accepts("reviewer", "wedy12")).isTrue();
+        assertThat(gate.accepts("reviewer", "wedy1")).isFalse();
     }
 
     @Test
