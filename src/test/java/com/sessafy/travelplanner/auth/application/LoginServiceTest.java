@@ -40,7 +40,7 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.web.client.RestClient;
 
-// 로컬 PostgreSQL에서 돌리고 끝나면 되돌린다. 카카오는 가짜로 바꿔 끼운다.
+// 테스트용 PostgreSQL 컨테이너에서 돌리고 끝나면 되돌린다. 카카오는 가짜로 바꿔 끼운다.
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class LoginServiceTest {

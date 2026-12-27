@@ -21,7 +21,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 
-// 로컬 PostgreSQL(Flyway로 만든 진짜 표)에서 돌린다. 테스트마다 끝나면 되돌려서(rollback) 데이터가 남지 않는다.
+// 테스트용 PostgreSQL 컨테이너(Flyway로 만든 진짜 표)에서 돌린다. 테스트마다 끝나면 되돌려서(rollback) 데이터가 남지 않는다.
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class RefreshTokenServiceTest {

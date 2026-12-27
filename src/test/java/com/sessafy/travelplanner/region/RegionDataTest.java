@@ -12,7 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 
-// Flyway V5로 넣은 지역 데이터가 정책과 맞는지 확인한다(로컬 PostgreSQL).
+// Flyway V5로 넣은 지역 데이터가 정책과 맞는지 확인한다(테스트용 PostgreSQL 컨테이너).
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class RegionDataTest {
