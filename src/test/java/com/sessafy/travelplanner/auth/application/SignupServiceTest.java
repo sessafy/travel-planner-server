@@ -42,7 +42,7 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-// 로컬 PostgreSQL에서 돌린다. 약관 3개는 V2 파일이 넣은 진짜 데이터를 쓴다. 테스트가 끝나면 되돌린다.
+// 테스트용 PostgreSQL 컨테이너에서 돌린다. 약관 3개는 V2 파일이 넣은 진짜 데이터를 쓴다. 테스트가 끝나면 되돌린다.
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class SignupServiceTest {

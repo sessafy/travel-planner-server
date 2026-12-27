@@ -24,7 +24,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 
-// 로컬 PostgreSQL에서 돌리고 끝나면 되돌린다. Apple은 가짜로 바꿔 끼워서 "끊기 요청을 보냈는지"만 본다.
+// 테스트용 PostgreSQL 컨테이너에서 돌리고 끝나면 되돌린다. Apple은 가짜로 바꿔 끼워서 "끊기 요청을 보냈는지"만 본다.
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class AppleSignupRevokerTest {
