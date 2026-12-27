@@ -26,7 +26,7 @@ public class ReviewLoginController {
             description = """
                     App Store 심사자만 쓴다. GET /app/config의 reviewLoginEnabled가 true일 때만 버튼을 보여 준다.
                     응답은 소셜 로그인과 같은 모양이다. signupRequired와 termsAgreementRequired는 항상 false라 바로 홈으로 간다.
-                    예시 여행이 하나 들어 있다. 심사자가 탈퇴한 뒤 다시 로그인하면 새 계정으로 들어온다.
+                    예시 여행이 4개 들어 있다. 심사자가 탈퇴한 뒤 다시 로그인하면 새 계정으로 들어온다.
 
                     실패 code
                     - 400 BAD_REQUEST: 필수 값 누락
